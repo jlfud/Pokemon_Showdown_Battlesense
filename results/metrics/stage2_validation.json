@@ -1,49 +1,49 @@
 {
   "by_action_type": {
     "move": {
-      "combined_top_1": 0.2696081078648449,
-      "combined_top_3": 0.6197908228474734,
-      "conditional_top_1": 0.3529909452575111,
-      "conditional_top_3": 0.738978596244892,
-      "examples": 55551
+      "combined_top_1": 0.26266863368941185,
+      "combined_top_3": 0.6281260553491762,
+      "conditional_top_1": 0.347380956612929,
+      "conditional_top_3": 0.7533993352411084,
+      "examples": 56261
     },
     "switch": {
-      "combined_top_1": 0.2620655844863275,
-      "combined_top_3": 0.49052184333805426,
-      "conditional_top_1": 0.3977012746486545,
-      "conditional_top_3": 0.8288484584377384,
-      "examples": 18358
+      "combined_top_1": 0.272174729455947,
+      "combined_top_3": 0.4908336215842269,
+      "conditional_top_1": 0.3937342491476009,
+      "conditional_top_3": 0.8233927953748085,
+      "examples": 20237
     }
   },
   "by_turn": {
     "1-10": {
-      "examples": 27303,
-      "top_1_accuracy": 0.2375563124931326,
-      "top_3_accuracy": 0.5296487565468996
+      "examples": 28000,
+      "top_1_accuracy": 0.23214285714285715,
+      "top_3_accuracy": 0.5365357142857143
     },
     "11-20": {
-      "examples": 22240,
-      "top_1_accuracy": 0.26758093525179855,
-      "top_3_accuracy": 0.5897032374100719
+      "examples": 22556,
+      "top_1_accuracy": 0.2706596914346515,
+      "top_3_accuracy": 0.5994413903174322
     },
     "21-30": {
-      "examples": 12986,
-      "top_1_accuracy": 0.29385492068381336,
-      "top_3_accuracy": 0.6382257816109657
+      "examples": 13110,
+      "top_1_accuracy": 0.28466819221967965,
+      "top_3_accuracy": 0.6388253241800153
     },
     "31+": {
-      "examples": 11380,
-      "top_1_accuracy": 0.31063268892794377,
-      "top_3_accuracy": 0.6652899824253076
+      "examples": 12832,
+      "top_1_accuracy": 0.3077462593516209,
+      "top_3_accuracy": 0.6509507481296758
     }
   },
   "combined": {
-    "top_1_accuracy": 0.267734646660082,
-    "top_3_accuracy": 0.5876821496705408
+    "top_1_accuracy": 0.2651834034876729,
+    "top_3_accuracy": 0.5918063217339016
   },
   "dataset": "data/processed/val.jsonl",
   "error_sample_size": 200,
-  "examples": 73909,
+  "examples": 76498,
   "notes": [
     "Specific-action predictions are a frequency baseline, not the final Stage 2 classifiers.",
     "The test split remains untouched."

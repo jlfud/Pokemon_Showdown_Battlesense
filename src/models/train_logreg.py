@@ -22,21 +22,10 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
+# Same feature set as the XGBoost model, so the comparison stays fair.
+from src.models.train_stage1 import IGNORED_COLUMNS
 
-IGNORED_COLUMNS = {
-    "battle_id",
-    "format_id",
-    "actor_player",
-    "actor_side",
-    "actor_rating",
-    "battle_rating",
-    "label_action_type",
-    "label_action_type_id",
-    "label_target",
-    "team_species",
-    "opponent_team_species",
-    "available_switches",
-}
+
 
 
 def load_jsonl(path: Path) -> pd.DataFrame:
