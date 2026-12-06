@@ -1,0 +1,55 @@
+#battlesense-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 99999;
+  width: 280px;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1d2330;
+  background: #ffffff;
+  border: 1px solid #c9d1de;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 30, 50, 0.18);
+  overflow: hidden;
+}
+#battlesense-panel .bs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #2b4c7e;
+  color: #ffffff;
+}
+#battlesense-panel .bs-title { font-weight: 600; }
+#battlesense-panel .bs-toggle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+#battlesense-panel.bs-collapsed .bs-body { display: none; }
+#battlesense-panel .bs-body { padding: 8px 10px 10px; }
+#battlesense-panel .bs-status { color: #4a5568; margin-bottom: 6px; }
+#battlesense-panel .bs-status.bs-error { color: #b42318; }
+#battlesense-panel .bs-section + .bs-section { margin-top: 10px; }
+#battlesense-panel .bs-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7486;
+  margin-bottom: 4px;
+}
+#battlesense-panel .bs-best { font-size: 16px; font-weight: 700; color: #17603a; margin-bottom: 4px; }
+#battlesense-panel ol,
+#battlesense-panel ul { margin: 0; padding: 0; list-style: none; }
+#battlesense-panel li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+#battlesense-panel li > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#battlesense-panel .bs-detail { color: #6b7486; font-size: 12px; white-space: nowrap; }
+#battlesense-panel .bs-bar { width: 70px; height: 6px; background: #e7ebf2; border-radius: 3px; overflow: hidden; }
+#battlesense-panel .bs-bar > span { display: block; height: 100%; background: #2b4c7e; }

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "BattleSense for Pokemon Showdown",
+  "version": "0.1.0",
+  "description": "Shows predicted opponent actions and an expected-value move recommendation during Gen 8 OU battles.",
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://play.pokemonshowdown.com/*"],
+      "js": ["state.js", "bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://play.pokemonshowdown.com/*"],
+      "js": ["content.js"],
+      "css": ["overlay.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": { "128": "icons/icon128.png" }
+}
