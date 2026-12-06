@@ -140,7 +140,8 @@
    */
   function buildBattleSenseState(battle, request) {
     if (!battle) return { state: null, reason: "No battle open" };
-    if (!request || request.wait) return { state: null, reason: "Waiting for the opponent" };
+    if (!request) return { state: null, reason: "Spectating or waiting for the battle to start" };
+    if (request.wait) return { state: null, reason: "Waiting for the opponent" };
     if (request.teamPreview) return { state: null, reason: "Team preview" };
     const player = playerSide(battle, request);
     const opponent = opponentSide(battle);
