@@ -1,0 +1,305 @@
+"""Expected-value action recommendation for the player's next turn.
+
+For every legal player action (each known move of the active Pokemon and each
+switch to a living bench Pokemon), the engine simulates one turn against each
+likely opponent action, scores the resulting position, and weights the scores
+by the opponent-action probabilities from the v2 ranker:
+
+    EV(a) = sum over opponent actions o of P(o) * score(a, o)
+
+Scores are in "Pokemon units": 1.0 is one full-HP Pokemon of material.
+
+Input is a battle state from the player's point of view; see
+``examples/recommend_state.json``.  Run with:
+
+    python -m src.recommendation.engine examples/recommend_state.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Protocol
+
+from src.data.game_data import base_stats
+from src.recommendation.outcomes import (
+    BOOST_STATS,
+    Mon,
+    Side,
+    TurnResult,
+    damage_fraction,
+    entry_hazard_damage,
+    simulate_turn,
+)
+
+
+# Score weights, in units of one full-HP Pokemon.
+KO_BONUS = 0.5
+BOOST_VALUE = 0.06
+STATUS_VALUE = {"slp": 0.35, "tox": 0.25, "par": 0.2, "brn": 0.2, "psn": 0.12, "frz": 0.35}
+POSITION_WEIGHT = 0.25
+OPPONENT_MOVE_FLOOR = 0.02  # ignore predicted opponent moves below this probability for threat estimates
+
+
+class OpponentPredictor(Protocol):
+    def predict(self, state: dict[str, Any], top_k: int = 3) -> list[dict[str, Any]]: ...
+
+
+def opponent_view(state: dict[str, Any]) -> dict[str, Any]:
+    """Flat ranker row where ``active_*`` is the opponent (the side being predicted)."""
+    player, opponent = state["player"], state["opponent"]
+    opp_active, my_active = opponent["active"], player["active"]
+    opp_bench = [mon for mon in opponent.get("bench", []) if float(mon.get("hp", 1.0)) > 0]
+    my_bench = [mon for mon in player.get("bench", []) if float(mon.get("hp", 1.0)) > 0]
+    row: dict[str, Any] = {
+        "turn_number": state.get("turn_number", 1),
+        "active_species": opp_active["species"],
+        "active_hp": float(opp_active.get("hp", 1.0)),
+        "active_status": opp_active.get("status", "none"),
+        "active_last_move": opp_active.get("last_move", "none"),
+        "active_revealed_moves": list(opp_active.get("revealed_moves", [])),
+        "opponent_species": my_active["species"],
+        "opponent_hp": float(my_active.get("hp", 1.0)),
+        "opponent_status": my_active.get("status", "none"),
+        # The opponent has only seen the moves the player has actually used.
+        "opponent_revealed_moves": list(my_active.get("revealed_moves", [])),
+        "team_remaining": 1 + len(opp_bench),
+        "opponent_remaining": 1 + len(my_bench),
+        "weather": state.get("weather", "none"),
+        "terrain": state.get("terrain", "none"),
+        "available_switches": [mon["species"] for mon in opp_bench],
+        "bench_hp": {mon["species"]: float(mon.get("hp", 1.0)) for mon in opp_bench},
+        "bench_status": {mon["species"]: mon.get("status", "none") for mon in opp_bench},
+    }
+    for stat in BOOST_STATS:
+        row[f"active_{stat}_boost"] = int((opp_active.get("boosts") or {}).get(stat, 0))
+        row[f"opponent_{stat}_boost"] = int((my_active.get("boosts") or {}).get(stat, 0))
+    for hazard in ("stealth_rock", "spikes", "toxic_spikes", "sticky_web"):
+        # "own" hazards are on the predicted side's field.
+        row[f"own_{hazard}"] = int((opponent.get("side_conditions") or {}).get(hazard, 0))
+        row[f"opponent_{hazard}"] = int((player.get("side_conditions") or {}).get(hazard, 0))
+    return row
+
+
+def player_actions(state: dict[str, Any]) -> list[tuple[str, str]]:
+    """Legal player actions: the active Pokemon's moves (if it can act) and living switches."""
+    active = state["player"]["active"]
+    actions: list[tuple[str, str]] = []
+    if float(active.get("hp", 1.0)) > 0:
+        actions.extend(("move", move) for move in dict.fromkeys(active.get("moves", [])))
+    actions.extend(
+        ("switch", mon["species"])
+        for mon in state["player"].get("bench", [])
+        if float(mon.get("hp", 1.0)) > 0
+    )
+    return actions
+
+
+def _material(side: Side) -> float:
+    return sum(mon.hp + (KO_BONUS if mon.alive else 0.0) for mon in side.team())
+
+
+def _boost_score(mon: Mon) -> float:
+    return BOOST_VALUE * sum(mon.boosts.get(stat, 0) for stat in BOOST_STATS) if mon.alive else 0.0
+
+
+def _status_score(side: Side) -> float:
+    return sum(STATUS_VALUE.get(mon.status, 0.0) for mon in side.team() if mon.alive)
+
+
+def _hazard_score(side: Side) -> float:
+    """Expected chip the side's hazards will deal to its living bench as they switch in."""
+    return sum(entry_hazard_damage(mon, side.hazards) for mon in side.bench if mon.alive) / 2
+
+
+# Stand-in attacks (physical, special) used when a Pokemon's moves are unknown.
+STAB_PROXIES = {
+    "NORMAL": ("Body Slam", "Hyper Voice"),
+    "FIRE": ("Fire Punch", "Flamethrower"),
+    "WATER": ("Liquidation", "Surf"),
+    "GRASS": ("Seed Bomb", "Energy Ball"),
+    "ELECTRIC": ("Thunder Punch", "Thunderbolt"),
+    "ICE": ("Ice Punch", "Ice Beam"),
+    "FIGHTING": ("Brick Break", "Aura Sphere"),
+    "POISON": ("Poison Jab", "Sludge Bomb"),
+    "GROUND": ("Earthquake", "Earth Power"),
+    "FLYING": ("Drill Peck", "Air Slash"),
+    "PSYCHIC": ("Zen Headbutt", "Psychic"),
+    "BUG": ("X-Scissor", "Bug Buzz"),
+    "ROCK": ("Rock Slide", "Power Gem"),
+    "GHOST": ("Shadow Claw", "Shadow Ball"),
+    "DRAGON": ("Dragon Claw", "Dragon Pulse"),
+    "DARK": ("Crunch", "Dark Pulse"),
+    "STEEL": ("Iron Head", "Flash Cannon"),
+    "FAIRY": ("Play Rough", "Moonblast"),
+}
+
+
+def stab_proxies(mon: Mon) -> list[str]:
+    """One stand-in STAB attack per type, physical or special by the higher attacking stat."""
+    stats = base_stats(mon.species) or {"atk": 1, "spa": 0}
+    index = 0 if stats["atk"] >= stats["spa"] else 1
+    return [STAB_PROXIES[t][index] for t in mon.types if t in STAB_PROXIES]
+
+
+def _threat(attacker: Mon, defender: Mon, movesets: dict[str, list[str]], weather: str) -> float:
+    if not attacker.alive or not defender.alive:
+        return 0.0
+    moves = movesets.get(attacker.species) or stab_proxies(attacker)
+    if not moves:
+        return 0.0
+    return min(defender.hp, max(damage_fraction(attacker, defender, move, weather) for move in moves))
+
+
+def position_value(
+    player: Side,
+    opponent: Side,
+    player_movesets: dict[str, list[str]],
+    opponent_movesets: dict[str, list[str]],
+    weather: str,
+) -> float:
+    """Static evaluation of a position from the player's perspective."""
+    value = _material(player) - _material(opponent)
+    value += _boost_score(player.active) - _boost_score(opponent.active)
+    value += _status_score(opponent) - _status_score(player)
+    value += _hazard_score(opponent) - _hazard_score(player)
+    # Who threatens whom on the field next turn.
+    value += POSITION_WEIGHT * (
+        _threat(player.active, opponent.active, player_movesets, weather)
+        - _threat(opponent.active, player.active, opponent_movesets, weather)
+    )
+    return value
+
+
+def known_movesets(side: dict[str, Any]) -> dict[str, list[str]]:
+    """Moves known for each Pokemon on a side: full ``moves`` if given, else ``revealed_moves``."""
+    movesets = {}
+    for mon in [side["active"], *side.get("bench", [])]:
+        moves = mon.get("moves") or mon.get("revealed_moves") or []
+        if moves:
+            movesets[mon["species"]] = list(moves)
+    return movesets
+
+
+class Recommender:
+    def __init__(
+        self,
+        predictor: OpponentPredictor | None = None,
+        model_dir: Path = Path("models"),
+    ):
+        if predictor is None:
+            from src.models.predict_ranker import RankerPredictor
+
+            predictor = RankerPredictor(model_dir)
+        self.predictor = predictor
+
+    def opponent_distribution(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+        predictions = self.predictor.predict(opponent_view(state), top_k=1000)
+        total = sum(prediction["probability"] for prediction in predictions)
+        if total <= 0:
+            return []
+        return [{**prediction, "probability": prediction["probability"] / total} for prediction in predictions]
+
+    def recommend(self, state: dict[str, Any], top_k: int | None = None) -> dict[str, Any]:
+        weather = state.get("weather", "none")
+        player = Side.from_dict(state["player"])
+        opponent = Side.from_dict(state["opponent"])
+        player.bench = [mon for mon in player.bench if mon.alive]
+        opponent.bench = [mon for mon in opponent.bench if mon.alive]
+
+        distribution = self.opponent_distribution(state)
+        if not distribution:
+            raise ValueError("The opponent predictor returned no actions")
+        player_movesets = known_movesets(state["player"])
+        opponent_movesets = known_movesets(state["opponent"])
+        opponent_active = opponent.active.species
+        predicted_moves = [
+            p["target"]
+            for p in distribution
+            if p["action_type"] == "move" and p["probability"] >= OPPONENT_MOVE_FLOOR
+        ]
+        opponent_movesets[opponent_active] = list(
+            dict.fromkeys([*opponent_movesets.get(opponent_active, []), *predicted_moves])
+        )
+        baseline = position_value(player, opponent, player_movesets, opponent_movesets, weather)
+
+        recommendations = []
+        for action in player_actions(state):
+            expected = dealt = taken = ko_dealt = ko_taken = 0.0
+            responses = []
+            for prediction in distribution:
+                opponent_action = (prediction["action_type"], prediction["target"])
+                probability = prediction["probability"]
+                score = 0.0
+                for weight, result in simulate_turn(player, opponent, action, opponent_action, weather):
+                    score += weight * self._score(result, baseline, player_movesets, opponent_movesets, weather)
+                    dealt += probability * weight * result.damage_dealt
+                    taken += probability * weight * result.damage_taken
+                    ko_dealt += probability * weight * float(_fainted(opponent, result.opponent))
+                    ko_taken += probability * weight * float(_fainted(player, result.player))
+                expected += probability * score
+                responses.append((score, prediction))
+            worst_score, worst = min(responses, key=lambda item: item[0])
+            recommendations.append(
+                {
+                    "action_type": action[0],
+                    "target": action[1],
+                    "expected_value": round(expected, 4),
+                    "expected_damage_dealt": round(dealt, 4),
+                    "expected_damage_taken": round(taken, 4),
+                    "ko_probability": round(ko_dealt, 4),
+                    "fainted_probability": round(ko_taken, 4),
+                    "worst_case": {
+                        "opponent_action": f"{worst['action_type']} {worst['target']}",
+                        "probability": round(worst["probability"], 4),
+                        "score": round(worst_score, 4),
+                    },
+                }
+            )
+        recommendations.sort(key=lambda item: item["expected_value"], reverse=True)
+        for rank, item in enumerate(recommendations, start=1):
+            item["rank"] = rank
+        top_opponent = sorted(distribution, key=lambda p: p["probability"], reverse=True)[:5]
+        return {
+            "recommended": recommendations[0] if recommendations else None,
+            "recommendations": recommendations[:top_k] if top_k else recommendations,
+            "opponent_predictions": [
+                {
+                    "action_type": p["action_type"],
+                    "target": p["target"],
+                    "probability": round(p["probability"], 4),
+                }
+                for p in top_opponent
+            ],
+        }
+
+    @staticmethod
+    def _score(
+        result: TurnResult,
+        baseline: float,
+        player_movesets: dict[str, list[str]],
+        opponent_movesets: dict[str, list[str]],
+        weather: str,
+    ) -> float:
+        return position_value(result.player, result.opponent, player_movesets, opponent_movesets, weather) - baseline
+
+
+def _fainted(before: Side, after: Side) -> bool:
+    alive_before = {mon.species for mon in before.team() if mon.alive}
+    return any(mon.species in alive_before and not mon.alive for mon in after.team())
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("state", type=Path)
+    parser.add_argument("--model-dir", type=Path, default=Path("models"))
+    parser.add_argument("--top-k", type=int, default=None)
+    args = parser.parse_args()
+    with args.state.open(encoding="utf-8") as handle:
+        state = json.load(handle)
+    print(json.dumps(Recommender(model_dir=args.model_dir).recommend(state, top_k=args.top_k), indent=2))
+
+
+if __name__ == "__main__":
+    main()

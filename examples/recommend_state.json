@@ -1,0 +1,39 @@
+{
+  "turn_number": 6,
+  "weather": "none",
+  "terrain": "none",
+  "player": {
+    "active": {
+      "species": "Garchomp",
+      "hp": 0.85,
+      "status": "none",
+      "boosts": {},
+      "moves": ["Earthquake", "Scale Shot", "Stealth Rock", "Swords Dance"],
+      "revealed_moves": ["Earthquake"]
+    },
+    "bench": [
+      {"species": "Corviknight", "hp": 1.0, "status": "none", "moves": ["Brave Bird", "Roost", "Defog", "U-turn"]},
+      {"species": "Clefable", "hp": 0.62, "status": "none", "moves": ["Moonblast", "Soft-Boiled", "Calm Mind", "Flamethrower"]},
+      {"species": "Toxapex", "hp": 1.0, "status": "none", "moves": ["Scald", "Toxic", "Recover", "Haze"]},
+      {"species": "Dragapult", "hp": 0.0, "status": "none"}
+    ],
+    "side_conditions": {"stealth_rock": 1, "spikes": 0, "toxic_spikes": 0, "sticky_web": 0}
+  },
+  "opponent": {
+    "active": {
+      "species": "Heatran",
+      "hp": 0.72,
+      "status": "none",
+      "boosts": {},
+      "last_move": "Magma Storm",
+      "revealed_moves": ["Magma Storm"]
+    },
+    "bench": [
+      {"species": "Landorus-Therian", "hp": 1.0, "status": "none"},
+      {"species": "Toxapex", "hp": 0.8, "status": "none"},
+      {"species": "Ferrothorn", "hp": 1.0, "status": "none"},
+      {"species": "Tapu Koko", "hp": 1.0, "status": "none"}
+    ],
+    "side_conditions": {"stealth_rock": 0, "spikes": 1, "toxic_spikes": 0, "sticky_web": 0}
+  }
+}

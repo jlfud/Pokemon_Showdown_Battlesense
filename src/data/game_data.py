@@ -68,3 +68,19 @@ def best_effectiveness(attack_types: Iterable[str], defender_types: Iterable[str
     defender_types = tuple(defender_types)
     multipliers = [effectiveness(t, defender_types) for t in attack_types]
     return max(multipliers, default=1.0)
+
+
+@lru_cache(maxsize=None)
+def base_stats(species: str) -> dict[str, int] | None:
+    """Base stats (hp, atk, def, spa, spd, spe) for a species, or None if unknown."""
+    entry = _data().pokedex.get(to_id(species))
+    if entry is None:
+        # Team-preview names such as "Urshifu-*" fall back to the base forme.
+        entry = _data().pokedex.get(to_id(species.split("-")[0]))
+    return dict(entry["baseStats"]) if entry else None
+
+
+@lru_cache(maxsize=None)
+def move_entry(move: str) -> dict[str, Any] | None:
+    """Raw Showdown move data (power, accuracy, drain, boosts, ...), or None if unknown."""
+    return _data().moves.get(to_id(move))
