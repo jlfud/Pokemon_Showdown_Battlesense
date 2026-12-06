@@ -19,7 +19,7 @@ function mockBattle() {
       active: [heatran],
       pokemon: [
         heatran,
-        { speciesForme: "Landorus-Therian", hp: 100, maxhp: 100, status: "" },
+        { speciesForme: "Landorus-Therian", hp: 0, maxhp: 1000, status: "" }, // unseen: client default
         { speciesForme: "Toxapex", hp: 0, maxhp: 100, fainted: true, status: "" },
       ],
       sideConditions: { spikes: ["Spikes", 2, 0, 0] },
@@ -93,3 +93,12 @@ test("forced switch leaves only switches for the fainted active", () => {
   assert.deepEqual(state.player.active.moves, []);
 });
 
+
+test("opponent comes from mySide.foe when present", () => {
+  const battle = mockBattle();
+  const realFoe = battle.farSide;
+  battle.farSide = { active: [], pokemon: [] }; // e.g. viewpoint swapped
+  battle.mySide.foe = realFoe;
+  const { state } = buildBattleSenseState(battle, mockRequest());
+  assert.equal(state.opponent.active.species, "Heatran");
+});

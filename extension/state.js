@@ -54,7 +54,9 @@
 
   function hpFraction(pokemon) {
     if (!pokemon || pokemon.fainted) return 0;
-    if (!pokemon.maxhp) return 1;
+    // The client creates team-preview Pokemon with hp 0 until they are seen;
+    // fainting is tracked by the `fainted` flag, so hp 0 here means "unseen, full HP".
+    if (!pokemon.hp || !pokemon.maxhp) return 1;
     return Math.max(0, Math.min(1, pokemon.hp / pokemon.maxhp));
   }
 
@@ -110,7 +112,8 @@
 
   // The opponent's side comes from what the client has seen (team preview, reveals).
   function opponentSide(battle) {
-    const side = battle?.farSide;
+    // mySide.foe is the opponent even if the viewpoint was swapped; farSide is the fallback.
+    const side = battle?.mySide?.foe || battle?.farSide;
     const active = side?.active?.[0];
     if (!active) return null;
     const activeSpecies = speciesOf(active);

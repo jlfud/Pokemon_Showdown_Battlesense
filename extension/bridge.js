@@ -21,6 +21,8 @@
       lastKey = "none";
       return;
     }
+    // Wait until the turn's animations finish so HP and boosts are final.
+    if (battle.atQueueEnd === false) return;
     const request = room.request || room.choices?.request || null;
     const { state, reason } = window.BattleSenseState.buildBattleSenseState(battle, request);
     const key = JSON.stringify([room.id, battle.turn, request?.rqid ?? null, reason, state]);
