@@ -1,0 +1,50 @@
+{
+  "decisions": 2000,
+  "eligible_decisions": 76182,
+  "seed": 7,
+  "agreement": {
+    "engine": {
+      "top1": 0.4365,
+      "top3": 0.7965
+    },
+    "random": {
+      "top1": 0.1625,
+      "top3": 0.5135
+    },
+    "strongest_attack": {
+      "top1": 0.424,
+      "top3": 0.7615
+    },
+    "ranker_as_player": {
+      "top1": 0.532,
+      "top3": 0.8555
+    }
+  },
+  "top1_by_actual_action_type": {
+    "engine": {
+      "move": 0.5188,
+      "switch": 0.1949
+    },
+    "random": {
+      "move": 0.1676,
+      "switch": 0.1476
+    },
+    "strongest_attack": {
+      "move": 0.5657,
+      "switch": 0.0079
+    },
+    "ranker_as_player": {
+      "move": 0.6655,
+      "switch": 0.1398
+    }
+  },
+  "top1_rating_1500_plus": {
+    "engine": 0.4436,
+    "random": 0.1429,
+    "strongest_attack": 0.4098,
+    "ranker_as_player": 0.5301
+  },
+  "high_rated_decisions": 266,
+  "actual_switch_rate": 0.254,
+  "engine_switch_rate": 0.203
+}
