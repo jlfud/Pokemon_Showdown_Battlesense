@@ -1,51 +1,51 @@
 {
-  "best_iteration": 1275,
+  "best_iteration": 1336,
   "by_action_type": {
     "move": {
-      "candidate_coverage": 0.9673130587796165,
-      "examples": 56261,
-      "top_1_accuracy": 0.46954373366986013,
-      "top_3_accuracy": 0.7706581823998863
+      "candidate_coverage": 0.9671853108177862,
+      "examples": 27122,
+      "top_1_accuracy": 0.4712779293562422,
+      "top_3_accuracy": 0.7728781063343412
     },
     "switch": {
-      "candidate_coverage": 0.9999011711222019,
-      "examples": 20237,
-      "top_1_accuracy": 0.20422987596975836,
-      "top_3_accuracy": 0.5509215792854673
+      "candidate_coverage": 0.9998974148543291,
+      "examples": 9748,
+      "top_1_accuracy": 0.19993844891259746,
+      "top_3_accuracy": 0.550677061961428
     }
   },
   "by_turn": {
     "1-10": {
-      "candidate_coverage": 0.97,
-      "examples": 28000,
-      "top_1_accuracy": 0.36989285714285713,
-      "top_3_accuracy": 0.6786071428571429
+      "candidate_coverage": 0.9698924731182795,
+      "examples": 13485,
+      "top_1_accuracy": 0.37063403781979976,
+      "top_3_accuracy": 0.6813496477567668
     },
     "11-20": {
-      "candidate_coverage": 0.9749512324880298,
-      "examples": 22556,
-      "top_1_accuracy": 0.39838623869480405,
-      "top_3_accuracy": 0.7119170065614471
+      "candidate_coverage": 0.9749862056281038,
+      "examples": 10874,
+      "top_1_accuracy": 0.39838146036417144,
+      "top_3_accuracy": 0.7109619275335664
     },
     "21-30": {
-      "candidate_coverage": 0.9793287566742944,
-      "examples": 13110,
-      "top_1_accuracy": 0.4284515636918383,
-      "top_3_accuracy": 0.7323417238749047
+      "candidate_coverage": 0.9790154622909435,
+      "examples": 6338,
+      "top_1_accuracy": 0.42631745029977913,
+      "top_3_accuracy": 0.734143262858946
     },
     "31+": {
-      "candidate_coverage": 0.9871415211970075,
-      "examples": 12832,
-      "top_1_accuracy": 0.4356296758104738,
-      "top_3_accuracy": 0.7673784289276808
+      "candidate_coverage": 0.9870403369512393,
+      "examples": 6173,
+      "top_1_accuracy": 0.4372266321075652,
+      "top_3_accuracy": 0.7707759598250445
     }
   },
   "combined": {
-    "candidate_coverage": 0.9759340113467019,
-    "examples": 76498,
-    "log_loss_covered": 1.747258174787465,
-    "top_1_accuracy": 0.39935684593061255,
-    "top_3_accuracy": 0.7125284321158724
+    "candidate_coverage": 0.9758340113913752,
+    "examples": 36870,
+    "log_loss_covered": 1.7419391333438803,
+    "top_1_accuracy": 0.3995389205315975,
+    "top_3_accuracy": 0.714130729590453
   },
   "dataset": "data/processed/val.jsonl",
   "move_candidates_per_species": 10,
@@ -59,66 +59,66 @@
   "top_features_by_gain": [
     [
       "move_is_revealed",
-      379.9330139160156
+      176.8733673095703
     ],
     [
       "move_p_matchup",
-      142.21539306640625
-    ],
-    [
-      "move_hazard_already_set",
-      98.0820541381836
+      74.91986083984375
     ],
     [
       "move_hazard_removal",
-      83.41557312011719
+      46.181243896484375
+    ],
+    [
+      "move_hazard_already_set",
+      45.441192626953125
     ],
     [
       "move_is_last",
-      83.00159454345703
-    ],
-    [
-      "move_recovery",
-      72.73776245117188
+      40.11726379394531
     ],
     [
       "active_just_switched_in",
-      71.5884017944336
+      35.089439392089844
     ],
     [
       "switch_threatened",
-      61.95625686645508
+      33.71086120605469
+    ],
+    [
+      "move_recovery",
+      31.452287673950195
     ],
     [
       "move_status",
-      60.061607360839844
+      29.089336395263672
     ],
     [
       "move_hazard",
-      53.92977523803711
-    ],
-    [
-      "move_inflicts_status",
-      45.35920715332031
-    ],
-    [
-      "active_revealed_move_count",
-      43.56769561767578
-    ],
-    [
-      "move_effectiveness",
-      41.86914825439453
-    ],
-    [
-      "switch_p_vs_opponent",
-      40.73646926879883
+      28.53154754638672
     ],
     [
       "move_pivot",
-      40.40791702270508
+      21.650861740112305
+    ],
+    [
+      "active_revealed_move_count",
+      21.262514114379883
+    ],
+    [
+      "switch_p_vs_opponent",
+      19.913040161132812
+    ],
+    [
+      "move_protect",
+      19.695987701416016
+    ],
+    [
+      "move_effectiveness",
+      19.445018768310547
     ]
   ],
-  "train_candidate_rows": 4512261,
-  "train_decisions": 339990,
-  "trained_at": "2026-12-07T21:00:02.578343+00:00"
+  "train_candidate_rows": 2155897,
+  "train_decisions": 162437,
+  "trained_at": "2026-12-07T22:21:31.528403+00:00"
 }

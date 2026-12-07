@@ -48,7 +48,7 @@ Data and trained models are not in Git (they are large and can be regenerated).
 Build them once, in this order:
 
 ```bash
-python -m src.download_data_v2 --target-count 10000   # data/raw/, about 100 MB
+python -m src.download_data_v2 --target-count 10000   # data/raw/, about 100 MB (4,796 unique battles)
 python -m src.data.prepare_dataset                    # data/processed/ train/val/test splits
 python -m src.models.train_ranker                     # models/v2_ranker_* (needed by the server)
 python -m src.recommendation.fit_weights              # models/recommender_weights.json, about 2 minutes
@@ -94,30 +94,35 @@ python -m src.recommendation.engine examples/recommend_state.json
 
 ## Results
 
-Final numbers on the held-out **test split** (1,578 battles, 80,955 decisions),
-evaluated once after development stopped. Validation numbers from the same models
-are within about one point of each other throughout. Full output:
-[results/metrics/test_evaluation.json](results/metrics/test_evaluation.json).
+Numbers on the held-out **test split** (757 battles, 39,013 decisions).
+Validation numbers from the same models are within about one point throughout.
+Full output: [results/metrics/test_evaluation.json](results/metrics/test_evaluation.json).
+
+The raw download repeats about half of its replays verbatim. The first test
+evaluation counted those copies (reporting 1,578 battles); duplicates never
+crossed splits, so there was no leakage. After removing them, every model was
+retrained and the test split scored a second time. Results moved by less than
+one point. No modelling choices were made from either test run.
 
 **Move or switch?**
 
 | Model | Accuracy | Balanced accuracy | Switch recall |
 |---|---:|---:|---:|
 | Always "move" | 73.7% | 50.0% | 0.0% |
-| XGBoost (Stage 1) | **77.4%** | 67.9% | 47.9% |
+| XGBoost (Stage 1) | **77.4%** | 67.9% | 48.0% |
 | Logistic regression | 69.0% | **69.5%** | **70.6%** |
-| Random forest | 69.1% | 69.1% | 69.0% |
+| Random forest | 68.8% | 69.0% | 69.4% |
 
 **Which action will the opponent take?**
 
 | Model | Top-1 | Top-3 |
 |---|---:|---:|
-| Two-stage (Stage 1 + frequency baseline) | 26.7% | 59.6% |
-| **v2 ranker** (used by the extension) | **40.0%** | **71.0%** |
-| — moves only | 47.4% | 77.2% |
-| — switches only | 19.1% | 53.6% |
+| Two-stage (Stage 1 + frequency baseline) | 26.6% | 59.5% |
+| **v2 ranker** (used by the extension) | **40.2%** | **71.2%** |
+| — moves only | 47.6% | 77.4% |
+| — switches only | 19.4% | 53.8% |
 
-The ranker improves as a battle goes on (36.6% top-1 in turns 1–10, 42–43% after
+The ranker improves as a battle goes on (36.8% top-1 in turns 1–10, about 43% after
 turn 20) as more of the opponent's moves are revealed. Its most important
 features are whether a move has already been revealed, the move's type matchup,
 and whether a hazard it would set is already up.
@@ -127,10 +132,10 @@ and whether a hazard it would set is already up.
 
 | Method | Top-1 | Top-3 |
 |---|---:|---:|
-| Random legal action | 16.1% | 49.4% |
-| Always the strongest attack | 42.6% | 76.2% |
-| **Expected-value engine** (hand-set weights) | **44.1%** | **79.0%** |
-| v2 ranker applied to the player's own side | 49.9% | 83.8% |
+| Random legal action | 16.8% | 49.9% |
+| Always the strongest attack | 41.8% | 75.2% |
+| **Expected-value engine** (hand-set weights) | **43.7%** | **79.1%** |
+| v2 ranker applied to the player's own side | 50.3% | 85.2% |
 
 Matching real players is a proxy, not a measure of good play.
 
@@ -141,22 +146,22 @@ player would pick. On validation battles held out from fitting (4,000 decisions,
 
 | Weights | Top-1 | Top-3 |
 |---|---:|---:|
-| Hand-set (as in the test table above) | 42.4% | 77.9% |
-| Fitted, engine only | 44.9% | 79.4% |
-| **Fitted, engine + player prior** (used by the extension) | **52.4%** | **85.2%** |
-| Player prior alone | 51.8% | 84.9% |
+| Hand-set (as in the test table above) | 43.7% | 78.6% |
+| Fitted, engine only | 45.2% | 79.8% |
+| **Fitted, engine + player prior** (used by the extension) | **52.8%** | **86.2%** |
+| Player prior alone | 51.5% | 86.0% |
 
-Almost all of the gain comes from the prior: the engine adds about half a point
-on top of imitating typical play. These are validation numbers; the test split
-has already been used and was not re-run.
+Almost all of the gain comes from the prior: the engine adds about one point on
+top of imitating typical play. These are validation numbers; the fitted weights
+were not scored on the test split.
 
 ## Limitations
 
 - Switch prediction is the weak spot (19% top-1): the model often knows a switch
   is coming but not to which Pokemon.
 - The engine looks one turn ahead and beats "always use the strongest attack" by
-  only 1.5 points, about the size of the sampling noise.
-- Training data is 10,000 Gen 8 OU battles from players rated 1200–1800; other
+  only about 2 points, about the size of the sampling noise.
+- Training data is 4,796 Gen 8 OU battles from players rated 1200–1800; other
   formats and much higher ratings may behave differently.
 - Your own team comes from Showdown exactly; the opponent's comes only from what
   has been revealed, so early-battle predictions rely on usage frequencies.

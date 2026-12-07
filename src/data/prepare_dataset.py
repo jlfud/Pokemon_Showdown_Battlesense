@@ -49,10 +49,20 @@ def prepare_dataset(
     example_counts: Counter[str] = Counter()
     label_counts: Counter[str] = Counter()
     skipped = 0
+    duplicates = 0
+    # The source dataset repeats some replays verbatim; keep the first copy so no
+    # battle is counted (or weighted) more than once.
+    seen_ids: set[str] = set()
 
     try:
         records = read_jsonl(input_path, limit=limit)
         for record in tqdm(records, total=limit, desc="Parsing battles"):
+            battle_id = record.get("id")
+            if battle_id is not None:
+                if battle_id in seen_ids:
+                    duplicates += 1
+                    continue
+                seen_ids.add(battle_id)
             if record.get("formatid") != "gen8ou":
                 skipped += 1
                 continue
@@ -60,7 +70,7 @@ def prepare_dataset(
             if not examples:
                 skipped += 1
                 continue
-            split = split_for_battle(str(record.get("id", "unknown")), seed=seed)
+            split = split_for_battle(str(battle_id or "unknown"), seed=seed)
             battle_counts[split] += 1
             for example in examples:
                 handles[split].write(json.dumps(example, separators=(",", ":")) + "\n")
@@ -78,6 +88,7 @@ def prepare_dataset(
         "example_counts": dict(example_counts),
         "label_counts": dict(label_counts),
         "skipped_battles": skipped,
+        "duplicate_battles_skipped": duplicates,
     }
     with (output_dir / "metadata.json").open("w", encoding="utf-8") as handle:
         json.dump(metadata, handle, indent=2, sort_keys=True)
