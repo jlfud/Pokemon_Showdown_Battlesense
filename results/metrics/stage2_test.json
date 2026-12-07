@@ -1,0 +1,52 @@
+{
+  "by_action_type": {
+    "move": {
+      "combined_top_1": 0.267251060121013,
+      "combined_top_3": 0.6322176223119856,
+      "conditional_top_1": 0.35207750196939475,
+      "conditional_top_3": 0.7553927895010308,
+      "examples": 59663
+    },
+    "switch": {
+      "combined_top_1": 0.26657899680631225,
+      "combined_top_3": 0.4950216043584445,
+      "conditional_top_1": 0.398365583317678,
+      "conditional_top_3": 0.8236896486943452,
+      "examples": 21292
+    }
+  },
+  "by_turn": {
+    "1-10": {
+      "examples": 29180,
+      "top_1_accuracy": 0.23063742289239206,
+      "top_3_accuracy": 0.5359492803289925
+    },
+    "11-20": {
+      "examples": 22894,
+      "top_1_accuracy": 0.2777146850703241,
+      "top_3_accuracy": 0.600768760373897
+    },
+    "21-30": {
+      "examples": 14002,
+      "top_1_accuracy": 0.29924296529067274,
+      "top_3_accuracy": 0.648621625482074
+    },
+    "31+": {
+      "examples": 14879,
+      "top_1_accuracy": 0.29188789569191476,
+      "top_3_accuracy": 0.6576382821426171
+    }
+  },
+  "combined": {
+    "top_1_accuracy": 0.26707430053733555,
+    "top_3_accuracy": 0.5961336544994132
+  },
+  "dataset": "data/processed/test.jsonl",
+  "error_sample_size": 200,
+  "examples": 80955,
+  "notes": [
+    "Specific-action predictions are a frequency baseline, not the final Stage 2 classifiers.",
+    "The test split remains untouched."
+  ],
+  "test_set_evaluated": false
+}

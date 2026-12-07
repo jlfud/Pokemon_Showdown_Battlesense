@@ -1,0 +1,358 @@
+{
+  "action_type": {
+    "test": {
+      "examples": 80955,
+      "logistic_regression": {
+        "accuracy": 0.6895,
+        "balanced_accuracy": 0.6948,
+        "confusion_matrix": [
+          [
+            40789,
+            18874
+          ],
+          [
+            6262,
+            15030
+          ]
+        ],
+        "switch_precision": 0.4433,
+        "switch_recall": 0.7059
+      },
+      "majority_class": {
+        "accuracy": 0.737,
+        "balanced_accuracy": 0.5,
+        "confusion_matrix": [
+          [
+            59663,
+            0
+          ],
+          [
+            21292,
+            0
+          ]
+        ],
+        "switch_precision": 0.0,
+        "switch_recall": 0.0
+      },
+      "random_forest": {
+        "accuracy": 0.6912,
+        "balanced_accuracy": 0.6907,
+        "confusion_matrix": [
+          [
+            41266,
+            18397
+          ],
+          [
+            6604,
+            14688
+          ]
+        ],
+        "switch_precision": 0.4439,
+        "switch_recall": 0.6898
+      },
+      "xgboost_stage1": {
+        "accuracy": 0.7739,
+        "balanced_accuracy": 0.6789,
+        "confusion_matrix": [
+          [
+            52456,
+            7207
+          ],
+          [
+            11100,
+            10192
+          ]
+        ],
+        "switch_precision": 0.5858,
+        "switch_recall": 0.4787
+      }
+    },
+    "validation": {
+      "examples": 76498,
+      "logistic_regression": {
+        "accuracy": 0.6899,
+        "balanced_accuracy": 0.6945,
+        "confusion_matrix": [
+          [
+            38526,
+            17735
+          ],
+          [
+            5986,
+            14251
+          ]
+        ],
+        "switch_precision": 0.4455,
+        "switch_recall": 0.7042
+      },
+      "majority_class": {
+        "accuracy": 0.7355,
+        "balanced_accuracy": 0.5,
+        "confusion_matrix": [
+          [
+            56261,
+            0
+          ],
+          [
+            20237,
+            0
+          ]
+        ],
+        "switch_precision": 0.0,
+        "switch_recall": 0.0
+      },
+      "random_forest": {
+        "accuracy": 0.6835,
+        "balanced_accuracy": 0.6872,
+        "confusion_matrix": [
+          [
+            38221,
+            18040
+          ],
+          [
+            6171,
+            14066
+          ]
+        ],
+        "switch_precision": 0.4381,
+        "switch_recall": 0.6951
+      },
+      "xgboost_stage1": {
+        "accuracy": 0.776,
+        "balanced_accuracy": 0.686,
+        "confusion_matrix": [
+          [
+            49354,
+            6907
+          ],
+          [
+            10225,
+            10012
+          ]
+        ],
+        "switch_precision": 0.5918,
+        "switch_recall": 0.4947
+      }
+    }
+  },
+  "evaluated_at": "2026-12-07T21:49:26.234148+00:00",
+  "notes": [
+    "Final held-out evaluation, run once after development stopped.",
+    "Every model was trained on the training split and tuned on validation only.",
+    "Validation numbers are recomputed here from the same saved models for comparison.",
+    "Recommender agreement uses a random sample of 2000 decisions per split."
+  ],
+  "ranker_v2": {
+    "test": {
+      "by_action_type": {
+        "move": {
+          "candidate_coverage": 0.9661420358358056,
+          "examples": 59661,
+          "top_1_accuracy": 0.4743634870350815,
+          "top_3_accuracy": 0.7722800489431957
+        },
+        "switch": {
+          "candidate_coverage": 1.0,
+          "examples": 21292,
+          "top_1_accuracy": 0.19101070824722902,
+          "top_3_accuracy": 0.536351681382679
+        }
+      },
+      "by_turn": {
+        "1-10": {
+          "candidate_coverage": 0.9670322138450994,
+          "examples": 29180,
+          "top_1_accuracy": 0.3660726525017135,
+          "top_3_accuracy": 0.6715901302261823
+        },
+        "11-20": {
+          "candidate_coverage": 0.9744452210379172,
+          "examples": 22892,
+          "top_1_accuracy": 0.40865804647911935,
+          "top_3_accuracy": 0.71369910885899
+        },
+        "21-30": {
+          "candidate_coverage": 0.9804313669475789,
+          "examples": 14002,
+          "top_1_accuracy": 0.4317240394229396,
+          "top_3_accuracy": 0.7401085559205828
+        },
+        "31+": {
+          "candidate_coverage": 0.9866254452584179,
+          "examples": 14879,
+          "top_1_accuracy": 0.42247462867128166,
+          "top_3_accuracy": 0.7525371328718328
+        }
+      },
+      "combined": {
+        "candidate_coverage": 0.9750472496386793,
+        "examples": 80953,
+        "log_loss_covered": 1.7406202923281506,
+        "top_1_accuracy": 0.39983694242338147,
+        "top_3_accuracy": 0.7102269217941275
+      }
+    },
+    "validation": {
+      "by_action_type": {
+        "move": {
+          "candidate_coverage": 0.9673130587796165,
+          "examples": 56261,
+          "top_1_accuracy": 0.46954373366986013,
+          "top_3_accuracy": 0.7706581823998863
+        },
+        "switch": {
+          "candidate_coverage": 0.9999011711222019,
+          "examples": 20237,
+          "top_1_accuracy": 0.20422987596975836,
+          "top_3_accuracy": 0.5509215792854673
+        }
+      },
+      "by_turn": {
+        "1-10": {
+          "candidate_coverage": 0.97,
+          "examples": 28000,
+          "top_1_accuracy": 0.36989285714285713,
+          "top_3_accuracy": 0.6786071428571429
+        },
+        "11-20": {
+          "candidate_coverage": 0.9749512324880298,
+          "examples": 22556,
+          "top_1_accuracy": 0.39838623869480405,
+          "top_3_accuracy": 0.7119170065614471
+        },
+        "21-30": {
+          "candidate_coverage": 0.9793287566742944,
+          "examples": 13110,
+          "top_1_accuracy": 0.4284515636918383,
+          "top_3_accuracy": 0.7323417238749047
+        },
+        "31+": {
+          "candidate_coverage": 0.9871415211970075,
+          "examples": 12832,
+          "top_1_accuracy": 0.4356296758104738,
+          "top_3_accuracy": 0.7673784289276808
+        }
+      },
+      "combined": {
+        "candidate_coverage": 0.9759340113467019,
+        "examples": 76498,
+        "log_loss_covered": 1.747258174787465,
+        "top_1_accuracy": 0.39935684593061255,
+        "top_3_accuracy": 0.7125284321158724
+      }
+    }
+  },
+  "recommender": {
+    "test": {
+      "actual_switch_rate": 0.2675,
+      "agreement": {
+        "engine": {
+          "top1": 0.441,
+          "top3": 0.7895
+        },
+        "random": {
+          "top1": 0.161,
+          "top3": 0.494
+        },
+        "ranker_as_player": {
+          "top1": 0.4985,
+          "top3": 0.8375
+        },
+        "strongest_attack": {
+          "top1": 0.426,
+          "top3": 0.762
+        }
+      },
+      "decisions": 2000,
+      "eligible_decisions": 80700,
+      "engine_switch_rate": 0.208,
+      "high_rated_decisions": 302,
+      "seed": 7,
+      "top1_by_actual_action_type": {
+        "engine": {
+          "move": 0.5283,
+          "switch": 0.2019
+        },
+        "random": {
+          "move": 0.1659,
+          "switch": 0.1477
+        },
+        "ranker_as_player": {
+          "move": 0.6348,
+          "switch": 0.1252
+        },
+        "strongest_attack": {
+          "move": 0.5747,
+          "switch": 0.0187
+        }
+      },
+      "top1_rating_1500_plus": {
+        "engine": 0.4007,
+        "random": 0.1424,
+        "ranker_as_player": 0.4503,
+        "strongest_attack": 0.3477
+      }
+    },
+    "validation": {
+      "actual_switch_rate": 0.254,
+      "agreement": {
+        "engine": {
+          "top1": 0.4435,
+          "top3": 0.7915
+        },
+        "random": {
+          "top1": 0.1625,
+          "top3": 0.5135
+        },
+        "ranker_as_player": {
+          "top1": 0.5275,
+          "top3": 0.8575
+        },
+        "strongest_attack": {
+          "top1": 0.424,
+          "top3": 0.7615
+        }
+      },
+      "decisions": 2000,
+      "eligible_decisions": 76182,
+      "engine_switch_rate": 0.2075,
+      "high_rated_decisions": 266,
+      "seed": 7,
+      "top1_by_actual_action_type": {
+        "engine": {
+          "move": 0.5241,
+          "switch": 0.2067
+        },
+        "random": {
+          "move": 0.1676,
+          "switch": 0.1476
+        },
+        "ranker_as_player": {
+          "move": 0.6642,
+          "switch": 0.126
+        },
+        "strongest_attack": {
+          "move": 0.5657,
+          "switch": 0.0079
+        }
+      },
+      "top1_rating_1500_plus": {
+        "engine": 0.4436,
+        "random": 0.1429,
+        "ranker_as_player": 0.5451,
+        "strongest_attack": 0.4098
+      }
+    }
+  },
+  "test_set_evaluated": true,
+  "two_stage": {
+    "test": {
+      "top_1_accuracy": 0.26707430053733555,
+      "top_3_accuracy": 0.5961336544994132
+    },
+    "validation": {
+      "top_1_accuracy": 0.26497424769275013,
+      "top_3_accuracy": 0.5915710214646135
+    }
+  }
+}
