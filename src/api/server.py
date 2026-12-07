@@ -7,6 +7,10 @@ Endpoints:
 
 Run with:
     python -m src.api.server            # listens on http://127.0.0.1:8765
+    python -m src.api.server --log-file logs/recommendations.jsonl
+
+With ``--log-file``, every /recommend call appends one JSON line holding the
+state the extension sent and the recommendation returned, for offline review.
 
 Only the standard library is used, so no web framework needs installing.
 """
@@ -16,6 +20,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import threading
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -29,7 +35,24 @@ MAX_BODY_BYTES = 1_000_000
 log = logging.getLogger("battlesense.api")
 
 
-def make_handler(recommender: Recommender) -> type[BaseHTTPRequestHandler]:
+class RecommendationLog:
+    """Appends one JSON line per recommendation; safe across handler threads."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def write(self, state: Any, result: dict[str, Any]) -> None:
+        entry = {"time": datetime.now(timezone.utc).isoformat(), "state": state, "result": result}
+        line = json.dumps(entry) + "\n"
+        with self._lock, self.path.open("a", encoding="utf-8") as handle:
+            handle.write(line)
+
+
+def make_handler(
+    recommender: Recommender, recommendation_log: RecommendationLog | None = None
+) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "BattleSense/1.0"
 
@@ -73,6 +96,11 @@ def make_handler(recommender: Recommender) -> type[BaseHTTPRequestHandler]:
                 self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": repr(error)})
             else:
                 self._send(HTTPStatus.OK, result)
+                if recommendation_log is not None:
+                    try:
+                        recommendation_log.write(state, result)
+                    except OSError:
+                        log.exception("could not write the recommendation log")
 
         def log_message(self, format: str, *args: Any) -> None:
             log.info("%s %s", self.address_string(), format % args)
@@ -80,8 +108,13 @@ def make_handler(recommender: Recommender) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def make_server(recommender: Recommender, host: str = "127.0.0.1", port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(recommender))
+def make_server(
+    recommender: Recommender,
+    host: str = "127.0.0.1",
+    port: int = DEFAULT_PORT,
+    recommendation_log: RecommendationLog | None = None,
+) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), make_handler(recommender, recommendation_log))
 
 
 def main() -> None:
@@ -89,10 +122,16 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--model-dir", type=Path, default=Path("models"))
+    parser.add_argument(
+        "--log-file", type=Path, default=None, help="append each state and recommendation to this JSONL file"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    server = make_server(Recommender(model_dir=args.model_dir), args.host, args.port)
-    print(f"BattleSense API listening on http://{args.host}:{args.port}")
+    recommendation_log = RecommendationLog(args.log_file) if args.log_file else None
+    server = make_server(Recommender(model_dir=args.model_dir), args.host, args.port, recommendation_log)
+    print(f"BattleSense API listening on http://{args.host}:{args.port}", flush=True)
+    if recommendation_log:
+        print(f"Logging recommendations to {recommendation_log.path}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

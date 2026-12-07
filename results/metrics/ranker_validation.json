@@ -1,51 +1,51 @@
 {
-  "best_iteration": 1258,
+  "best_iteration": 1275,
   "by_action_type": {
     "move": {
       "candidate_coverage": 0.9673130587796165,
       "examples": 56261,
-      "top_1_accuracy": 0.4689927303105171,
-      "top_3_accuracy": 0.7712980572688007
+      "top_1_accuracy": 0.46954373366986013,
+      "top_3_accuracy": 0.7706581823998863
     },
     "switch": {
       "candidate_coverage": 0.9999011711222019,
       "examples": 20237,
-      "top_1_accuracy": 0.20675001235360974,
-      "top_3_accuracy": 0.5493403172406978
+      "top_1_accuracy": 0.20422987596975836,
+      "top_3_accuracy": 0.5509215792854673
     }
   },
   "by_turn": {
     "1-10": {
       "candidate_coverage": 0.97,
       "examples": 28000,
-      "top_1_accuracy": 0.37210714285714286,
-      "top_3_accuracy": 0.6806071428571429
+      "top_1_accuracy": 0.36989285714285713,
+      "top_3_accuracy": 0.6786071428571429
     },
     "11-20": {
       "candidate_coverage": 0.9749512324880298,
       "examples": 22556,
-      "top_1_accuracy": 0.39807589998226633,
-      "top_3_accuracy": 0.7120500088668203
+      "top_1_accuracy": 0.39838623869480405,
+      "top_3_accuracy": 0.7119170065614471
     },
     "21-30": {
       "candidate_coverage": 0.9793287566742944,
       "examples": 13110,
-      "top_1_accuracy": 0.4257055682684973,
-      "top_3_accuracy": 0.7318840579710145
+      "top_1_accuracy": 0.4284515636918383,
+      "top_3_accuracy": 0.7323417238749047
     },
     "31+": {
       "candidate_coverage": 0.9871415211970075,
       "examples": 12832,
-      "top_1_accuracy": 0.4357076059850374,
-      "top_3_accuracy": 0.7635598503740648
+      "top_1_accuracy": 0.4356296758104738,
+      "top_3_accuracy": 0.7673784289276808
     }
   },
   "combined": {
     "candidate_coverage": 0.9759340113467019,
     "examples": 76498,
-    "log_loss_covered": 1.7459246399683195,
-    "top_1_accuracy": 0.399618290674266,
-    "top_3_accuracy": 0.712580721064603
+    "log_loss_covered": 1.747258174787465,
+    "top_1_accuracy": 0.39935684593061255,
+    "top_3_accuracy": 0.7125284321158724
   },
   "dataset": "data/processed/val.jsonl",
   "move_candidates_per_species": 10,
@@ -59,66 +59,66 @@
   "top_features_by_gain": [
     [
       "move_is_revealed",
-      405.4541931152344
+      379.9330139160156
     ],
     [
       "move_p_matchup",
-      145.37127685546875
+      142.21539306640625
     ],
     [
       "move_hazard_already_set",
-      95.97190856933594
-    ],
-    [
-      "move_recovery",
-      82.1952896118164
+      98.0820541381836
     ],
     [
       "move_hazard_removal",
-      73.15003204345703
-    ],
-    [
-      "switch_threatened",
-      64.39934539794922
-    ],
-    [
-      "active_just_switched_in",
-      59.11335372924805
-    ],
-    [
-      "move_status",
-      57.623836517333984
+      83.41557312011719
     ],
     [
       "move_is_last",
-      53.21474838256836
+      83.00159454345703
+    ],
+    [
+      "move_recovery",
+      72.73776245117188
+    ],
+    [
+      "active_just_switched_in",
+      71.5884017944336
+    ],
+    [
+      "switch_threatened",
+      61.95625686645508
+    ],
+    [
+      "move_status",
+      60.061607360839844
     ],
     [
       "move_hazard",
-      52.93926239013672
-    ],
-    [
-      "active_revealed_move_count",
-      46.253719329833984
-    ],
-    [
-      "switch_p_vs_opponent",
-      44.319740295410156
-    ],
-    [
-      "move_pivot",
-      41.92286682128906
-    ],
-    [
-      "move_power_score",
-      40.533180236816406
+      53.92977523803711
     ],
     [
       "move_inflicts_status",
-      38.66747283935547
+      45.35920715332031
+    ],
+    [
+      "active_revealed_move_count",
+      43.56769561767578
+    ],
+    [
+      "move_effectiveness",
+      41.86914825439453
+    ],
+    [
+      "switch_p_vs_opponent",
+      40.73646926879883
+    ],
+    [
+      "move_pivot",
+      40.40791702270508
     ]
   ],
   "train_candidate_rows": 4512261,
   "train_decisions": 339990,
-  "trained_at": "2026-12-06T22:07:36.546926+00:00"
+  "trained_at": "2026-12-07T21:00:02.578343+00:00"
 }
