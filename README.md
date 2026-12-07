@@ -29,7 +29,7 @@ Pokemon Showdown tab ──► extension reads battle state ──► POST 127.0
 | Data | `src/download_data_v2.py`, `src/data/` | Downloads Gen 8 OU replays (ratings 1200–1800) from Hugging Face, turns each turn into one example per player, and splits by battle. |
 | Opponent model (v2 ranker) | `src/models/candidates.py`, `train_ranker.py`, `predict_ranker.py` | Lists candidate actions for the opponent and scores each with XGBoost, then normalizes to probabilities. |
 | Earlier models | `train_stage1.py`, `train_specific_baselines.py`, `train_logreg.py`, `train_rf.py` | Move-vs-switch classifiers and a two-stage model, kept as baselines. |
-| Recommender | `src/recommendation/` | Expected-value engine with a one-turn damage and outcome simulator. |
+| Recommender | `src/recommendation/` | Expected-value engine with a one-turn damage and outcome simulator. Its score weights, plus a "what would a typical player do" prior from the ranker, are fitted to real player choices (`fit_weights.py`). |
 | API | `src/api/server.py` | Standard-library HTTP server the extension calls. |
 | Extension | `extension/` | Reads the battle from the Showdown client and draws the panel. See [extension/README.md](extension/README.md). |
 | Evaluation | `src/evaluation/` | Validation and final test-set evaluation. |
@@ -51,7 +51,11 @@ Build them once, in this order:
 python -m src.download_data_v2 --target-count 10000   # data/raw/, about 100 MB
 python -m src.data.prepare_dataset                    # data/processed/ train/val/test splits
 python -m src.models.train_ranker                     # models/v2_ranker_* (needed by the server)
+python -m src.recommendation.fit_weights              # models/recommender_weights.json, about 2 minutes
 ```
+
+Without `recommender_weights.json` the server still runs, using the original
+hand-set weights and no player-choice prior.
 
 `prepare_dataset` must be re-run whenever the parser changes; training on stale
 processed data fails with a `KeyError` for the missing column.
@@ -125,10 +129,26 @@ and whether a hazard it would set is already up.
 |---|---:|---:|
 | Random legal action | 16.1% | 49.4% |
 | Always the strongest attack | 42.6% | 76.2% |
-| **Expected-value engine** | **44.1%** | **79.0%** |
+| **Expected-value engine** (hand-set weights) | **44.1%** | **79.0%** |
 | v2 ranker applied to the player's own side | 49.9% | 83.8% |
 
 Matching real players is a proxy, not a measure of good play.
+
+**After the test evaluation: fitted weights.** The extension now ranks actions by
+the engine's expected value with fitted weights plus a prior of what a typical
+player would pick. On validation battles held out from fitting (4,000 decisions,
+[results/metrics/recommender_weights_fit.json](results/metrics/recommender_weights_fit.json)):
+
+| Weights | Top-1 | Top-3 |
+|---|---:|---:|
+| Hand-set (as in the test table above) | 42.4% | 77.9% |
+| Fitted, engine only | 44.9% | 79.4% |
+| **Fitted, engine + player prior** (used by the extension) | **52.4%** | **85.2%** |
+| Player prior alone | 51.8% | 84.9% |
+
+Almost all of the gain comes from the prior: the engine adds about half a point
+on top of imitating typical play. These are validation numbers; the test split
+has already been used and was not re-run.
 
 ## Limitations
 

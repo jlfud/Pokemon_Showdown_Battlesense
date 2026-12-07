@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from src.models.predict_ranker import RankerPredictor
-from src.recommendation.engine import Recommender, opponent_view, player_actions
+from src.recommendation.engine import Recommender, player_actions, player_choice_view
 from src.recommendation.outcomes import Mon, damage_fraction
 
 
@@ -124,16 +124,8 @@ def _strongest_attack(state: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def _ranker_as_player(state: dict[str, Any], ranker: RankerPredictor) -> list[tuple[str, str]]:
-    # Swap sides so the ranker "predicts" the player, i.e. imitates typical play.
-    swapped = {**state, "player": state["opponent"], "opponent": state["player"]}
-    swapped["player"] = {**state["opponent"], "active": {**state["opponent"]["active"], "moves": []}}
-    swapped["opponent"] = {
-        **state["player"],
-        "active": {**state["player"]["active"], "last_move": "none"},
-    }
-    row = opponent_view(swapped)
-    row["active_revealed_moves"] = state["player"]["active"]["moves"]
-    predictions = ranker.predict(row, top_k=1000)
+    # The ranker "predicts" the player, i.e. imitates typical play.
+    predictions = ranker.predict(player_choice_view(state), top_k=1000)
     return [(p["action_type"], p["target"]) for p in predictions]
 
 

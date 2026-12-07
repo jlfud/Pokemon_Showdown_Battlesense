@@ -19,27 +19,65 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
+
+import numpy as np
 
 from src.data.game_data import base_stats
 from src.recommendation.outcomes import (
     BOOST_STATS,
     Mon,
     Side,
-    TurnResult,
     damage_fraction,
     entry_hazard_damage,
     simulate_turn,
 )
 
 
-# Score weights, in units of one full-HP Pokemon.
-KO_BONUS = 0.5
-BOOST_VALUE = 0.06
+# Relative value of each status condition (scaled by ScoreWeights.status).
 STATUS_VALUE = {"slp": 0.35, "tox": 0.25, "par": 0.2, "brn": 0.2, "psn": 0.12, "frz": 0.35}
-POSITION_WEIGHT = 0.25
 OPPONENT_MOVE_FLOOR = 0.02  # ignore predicted opponent moves below this probability for threat estimates
+# Parts of a position's value, each "player minus opponent"; see position_components.
+COMPONENTS = ("hp", "alive", "boosts", "status", "hazards", "threat")
+WEIGHTS_FILE = "recommender_weights.json"
+# Smallest probability the player-choice prior gives an action the ranker does not list.
+PRIOR_FLOOR = 1e-3
+
+
+@dataclass(frozen=True)
+class ScoreWeights:
+    """Weights on the position components, in units of one full-HP Pokemon (hp = 1).
+
+    ``prior`` weights log P(a typical player picks this action), from the ranker
+    applied to the player's own side.  It changes the ranking score only, not
+    ``expected_value``.  The defaults are the original hand-set values.
+    """
+
+    hp: float = 1.0
+    alive: float = 0.5
+    boosts: float = 0.06
+    status: float = 1.0
+    hazards: float = 1.0
+    threat: float = 0.25
+    prior: float = 0.0
+
+    def vector(self) -> np.ndarray:
+        return np.array([getattr(self, name) for name in COMPONENTS])
+
+    def to_dict(self) -> dict[str, float]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "ScoreWeights":
+        return cls(**{name: float(data[name]) for name in (*COMPONENTS, "prior") if name in data})
+
+    @classmethod
+    def load(cls, path: Path) -> "ScoreWeights":
+        with path.open(encoding="utf-8") as handle:
+            return cls.from_dict(json.load(handle)["weights"])
 
 
 class OpponentPredictor(Protocol):
@@ -96,12 +134,32 @@ def player_actions(state: dict[str, Any]) -> list[tuple[str, str]]:
     return actions
 
 
-def _material(side: Side) -> float:
-    return sum(mon.hp + (KO_BONUS if mon.alive else 0.0) for mon in side.team())
+def player_choice_view(state: dict[str, Any]) -> dict[str, Any]:
+    """Ranker row that predicts the *player's* action, i.e. what a typical player would pick.
+
+    The sides are swapped so the player sits in the predicted slot.  The player's
+    full moveset counts as revealed, since the player knows their own moves.
+    """
+    swapped = {
+        **state,
+        "player": {**state["opponent"], "active": {**state["opponent"]["active"], "moves": []}},
+        "opponent": {**state["player"], "active": {**state["player"]["active"], "last_move": "none"}},
+    }
+    row = opponent_view(swapped)
+    row["active_revealed_moves"] = list(state["player"]["active"].get("moves", []))
+    return row
+
+
+def _hp_total(side: Side) -> float:
+    return sum(mon.hp for mon in side.team())
+
+
+def _alive_count(side: Side) -> float:
+    return float(sum(mon.alive for mon in side.team()))
 
 
 def _boost_score(mon: Mon) -> float:
-    return BOOST_VALUE * sum(mon.boosts.get(stat, 0) for stat in BOOST_STATS) if mon.alive else 0.0
+    return float(sum(mon.boosts.get(stat, 0) for stat in BOOST_STATS)) if mon.alive else 0.0
 
 
 def _status_score(side: Side) -> float:
@@ -152,24 +210,39 @@ def _threat(attacker: Mon, defender: Mon, movesets: dict[str, list[str]], weathe
     return min(defender.hp, max(damage_fraction(attacker, defender, move, weather) for move in moves))
 
 
+def position_components(
+    player: Side,
+    opponent: Side,
+    player_movesets: dict[str, list[str]],
+    opponent_movesets: dict[str, list[str]],
+    weather: str,
+) -> np.ndarray:
+    """The parts of a position's value (see COMPONENTS), each player minus opponent."""
+    return np.array(
+        [
+            _hp_total(player) - _hp_total(opponent),
+            _alive_count(player) - _alive_count(opponent),
+            _boost_score(player.active) - _boost_score(opponent.active),
+            _status_score(opponent) - _status_score(player),
+            _hazard_score(opponent) - _hazard_score(player),
+            # Who threatens whom on the field next turn.
+            _threat(player.active, opponent.active, player_movesets, weather)
+            - _threat(opponent.active, player.active, opponent_movesets, weather),
+        ]
+    )
+
+
 def position_value(
     player: Side,
     opponent: Side,
     player_movesets: dict[str, list[str]],
     opponent_movesets: dict[str, list[str]],
     weather: str,
+    weights: ScoreWeights = ScoreWeights(),
 ) -> float:
     """Static evaluation of a position from the player's perspective."""
-    value = _material(player) - _material(opponent)
-    value += _boost_score(player.active) - _boost_score(opponent.active)
-    value += _status_score(opponent) - _status_score(player)
-    value += _hazard_score(opponent) - _hazard_score(player)
-    # Who threatens whom on the field next turn.
-    value += POSITION_WEIGHT * (
-        _threat(player.active, opponent.active, player_movesets, weather)
-        - _threat(opponent.active, player.active, opponent_movesets, weather)
-    )
-    return value
+    components = position_components(player, opponent, player_movesets, opponent_movesets, weather)
+    return float(weights.vector() @ components)
 
 
 def known_movesets(side: dict[str, Any]) -> dict[str, list[str]]:
@@ -183,16 +256,28 @@ def known_movesets(side: dict[str, Any]) -> dict[str, list[str]]:
 
 
 class Recommender:
+    """Ranks the player's legal actions by expected value against the predicted opponent.
+
+    ``weights`` sets how a position is scored.  When omitted and the ranker is
+    loaded from ``model_dir``, fitted weights are read from
+    ``model_dir/recommender_weights.json`` if that file exists (see
+    ``src.recommendation.fit_weights``); otherwise the hand-set defaults are used.
+    """
+
     def __init__(
         self,
         predictor: OpponentPredictor | None = None,
         model_dir: Path = Path("models"),
+        weights: ScoreWeights | None = None,
     ):
         if predictor is None:
             from src.models.predict_ranker import RankerPredictor
 
             predictor = RankerPredictor(model_dir)
+            if weights is None and (model_dir / WEIGHTS_FILE).exists():
+                weights = ScoreWeights.load(model_dir / WEIGHTS_FILE)
         self.predictor = predictor
+        self.weights = weights or ScoreWeights()
 
     def opponent_distribution(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         predictions = self.predictor.predict(opponent_view(state), top_k=1000)
@@ -201,7 +286,23 @@ class Recommender:
             return []
         return [{**prediction, "probability": prediction["probability"] / total} for prediction in predictions]
 
-    def recommend(self, state: dict[str, Any], top_k: int | None = None) -> dict[str, Any]:
+    def player_choice_log_probs(self, state: dict[str, Any], actions: list[tuple[str, str]]) -> np.ndarray:
+        """log P(a typical player picks each action), from the ranker on the player's side."""
+        predictions = self.predictor.predict(player_choice_view(state), top_k=1000)
+        probability = {(p["action_type"], p["target"]): p["probability"] for p in predictions}
+        listed = [probability.get(action, 0.0) for action in actions]
+        total = sum(listed) or 1.0
+        return np.array([math.log(max(p / total, PRIOR_FLOOR)) for p in listed])
+
+    def evaluate_actions(self, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Simulate every (player action, opponent action) pair once.
+
+        Returns the opponent distribution and, per legal player action, the
+        expected change in each position component (``components``), the change
+        against each opponent action (``responses``), and outcome statistics.
+        Scores for any weights are then dot products, so this is the expensive
+        step and weight fitting reuses its output.
+        """
         weather = state.get("weather", "none")
         player = Side.from_dict(state["player"])
         opponent = Side.from_dict(state["opponent"])
@@ -222,42 +323,73 @@ class Recommender:
         opponent_movesets[opponent_active] = list(
             dict.fromkeys([*opponent_movesets.get(opponent_active, []), *predicted_moves])
         )
-        baseline = position_value(player, opponent, player_movesets, opponent_movesets, weather)
+        baseline = position_components(player, opponent, player_movesets, opponent_movesets, weather)
 
-        recommendations = []
+        evaluated = []
         for action in player_actions(state):
-            expected = dealt = taken = ko_dealt = ko_taken = 0.0
+            components = np.zeros(len(COMPONENTS))
+            dealt = taken = ko_dealt = ko_taken = 0.0
             responses = []
             for prediction in distribution:
                 opponent_action = (prediction["action_type"], prediction["target"])
                 probability = prediction["probability"]
-                score = 0.0
+                response = np.zeros(len(COMPONENTS))
                 for weight, result in simulate_turn(player, opponent, action, opponent_action, weather):
-                    score += weight * self._score(result, baseline, player_movesets, opponent_movesets, weather)
+                    after = position_components(
+                        result.player, result.opponent, player_movesets, opponent_movesets, weather
+                    )
+                    response += weight * (after - baseline)
                     dealt += probability * weight * result.damage_dealt
                     taken += probability * weight * result.damage_taken
                     ko_dealt += probability * weight * float(_fainted(opponent, result.opponent))
                     ko_taken += probability * weight * float(_fainted(player, result.player))
-                expected += probability * score
-                responses.append((score, prediction))
-            worst_score, worst = min(responses, key=lambda item: item[0])
+                components += probability * response
+                responses.append((response, prediction))
+            evaluated.append(
+                {
+                    "action": action,
+                    "components": components,
+                    "responses": responses,
+                    "expected_damage_dealt": dealt,
+                    "expected_damage_taken": taken,
+                    "ko_probability": ko_dealt,
+                    "fainted_probability": ko_taken,
+                }
+            )
+        return distribution, evaluated
+
+    def recommend(self, state: dict[str, Any], top_k: int | None = None) -> dict[str, Any]:
+        distribution, evaluated = self.evaluate_actions(state)
+        vector = self.weights.vector()
+        actions = [item["action"] for item in evaluated]
+        prior = (
+            self.player_choice_log_probs(state, actions)
+            if self.weights.prior and actions
+            else np.zeros(len(actions))
+        )
+
+        recommendations = []
+        for item, log_prior in zip(evaluated, prior):
+            expected = float(vector @ item["components"])
+            worst_response, worst = min(item["responses"], key=lambda pair: float(vector @ pair[0]))
             recommendations.append(
                 {
-                    "action_type": action[0],
-                    "target": action[1],
+                    "action_type": item["action"][0],
+                    "target": item["action"][1],
+                    "score": round(expected + self.weights.prior * float(log_prior), 4),
                     "expected_value": round(expected, 4),
-                    "expected_damage_dealt": round(dealt, 4),
-                    "expected_damage_taken": round(taken, 4),
-                    "ko_probability": round(ko_dealt, 4),
-                    "fainted_probability": round(ko_taken, 4),
+                    "expected_damage_dealt": round(item["expected_damage_dealt"], 4),
+                    "expected_damage_taken": round(item["expected_damage_taken"], 4),
+                    "ko_probability": round(item["ko_probability"], 4),
+                    "fainted_probability": round(item["fainted_probability"], 4),
                     "worst_case": {
                         "opponent_action": f"{worst['action_type']} {worst['target']}",
                         "probability": round(worst["probability"], 4),
-                        "score": round(worst_score, 4),
+                        "score": round(float(vector @ worst_response), 4),
                     },
                 }
             )
-        recommendations.sort(key=lambda item: item["expected_value"], reverse=True)
+        recommendations.sort(key=lambda item: item["score"], reverse=True)
         for rank, item in enumerate(recommendations, start=1):
             item["rank"] = rank
         top_opponent = sorted(distribution, key=lambda p: p["probability"], reverse=True)[:5]
@@ -273,16 +405,6 @@ class Recommender:
                 for p in top_opponent
             ],
         }
-
-    @staticmethod
-    def _score(
-        result: TurnResult,
-        baseline: float,
-        player_movesets: dict[str, list[str]],
-        opponent_movesets: dict[str, list[str]],
-        weather: str,
-    ) -> float:
-        return position_value(result.player, result.opponent, player_movesets, opponent_movesets, weather) - baseline
 
 
 def _fainted(before: Side, after: Side) -> bool:

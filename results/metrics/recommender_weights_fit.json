@@ -1,0 +1,86 @@
+{
+  "fitted_at": "2026-12-07T22:07:25.445216+00:00",
+  "data": "data/processed/val.jsonl",
+  "fit_decisions": 10000,
+  "check_decisions": 4000,
+  "seed": 7,
+  "notes": [
+    "Weights are fitted on half of the validation battles and agreement is measured on the other half.",
+    "Agreement with real players is a proxy for good play, not a measure of it.",
+    "The test split is not used."
+  ],
+  "weights": {
+    "hand_set_defaults": {
+      "hp": 1.0,
+      "alive": 0.5,
+      "boosts": 0.06,
+      "status": 1.0,
+      "hazards": 1.0,
+      "threat": 0.25,
+      "prior": 0.0
+    },
+    "fitted_engine_only": {
+      "hp": 1.0,
+      "alive": 0.13212608073346263,
+      "boosts": 0.10964918141862612,
+      "status": 0.9749027146889743,
+      "hazards": 1.734503294542397,
+      "threat": 0.06914809327093902,
+      "prior": 0.0
+    },
+    "fitted_with_prior": {
+      "hp": 1.0,
+      "alive": 0.30270362034304954,
+      "boosts": 0.20062953084883742,
+      "status": 2.61993322686553,
+      "hazards": 2.1197633778739595,
+      "threat": 0.42772198402287515,
+      "prior": 0.8466831895272363
+    },
+    "prior_only": {
+      "hp": 0.0,
+      "alive": 0.0,
+      "boosts": 0.0,
+      "status": 0.0,
+      "hazards": 0.0,
+      "threat": 0.0,
+      "prior": 1.0
+    }
+  },
+  "agreement_check_half": {
+    "hand_set_defaults": {
+      "top1": 0.424,
+      "top3": 0.7785
+    },
+    "fitted_engine_only": {
+      "top1": 0.4492,
+      "top3": 0.7935
+    },
+    "fitted_with_prior": {
+      "top1": 0.5235,
+      "top3": 0.8515
+    },
+    "prior_only": {
+      "top1": 0.518,
+      "top3": 0.8492
+    }
+  },
+  "agreement_fit_half": {
+    "hand_set_defaults": {
+      "top1": 0.4335,
+      "top3": 0.7774
+    },
+    "fitted_engine_only": {
+      "top1": 0.4517,
+      "top3": 0.7896
+    },
+    "fitted_with_prior": {
+      "top1": 0.5076,
+      "top3": 0.8528
+    },
+    "prior_only": {
+      "top1": 0.4975,
+      "top3": 0.8492
+    }
+  }
+}

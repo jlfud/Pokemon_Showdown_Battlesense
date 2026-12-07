@@ -29,3 +29,6 @@ Thumbs.db
 
 # Recommendation logs (contain battle states)
 logs/
+
+# Larger download (see src.download_data_v2 --output-dir data/raw_50k)
+data/raw_50k/
