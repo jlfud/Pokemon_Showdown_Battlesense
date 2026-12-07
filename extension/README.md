@@ -11,7 +11,7 @@ Shows, during a Pokemon Showdown battle:
 1. Start the local API from the repository root (needs the trained models in `models/`):
 
    ```bash
-   venv/bin/python -m src.api.server        # http://127.0.0.1:8765
+   .venv/bin/python -m src.api.server        # http://127.0.0.1:8765
    ```
 
 2. Load the extension in Chrome:
