@@ -17,7 +17,16 @@
       {"species": "Toxapex", "hp": 1.0, "status": "none", "moves": ["Scald", "Toxic", "Recover", "Haze"]},
       {"species": "Dragapult", "hp": 0.0, "status": "none"}
     ],
-    "side_conditions": {"stealth_rock": 1, "spikes": 0, "toxic_spikes": 0, "sticky_web": 0}
+    "side_conditions": {"stealth_rock": 1, "spikes": 0, "toxic_spikes": 0, "sticky_web": 0},
+    "history": {
+      "active_turns_in": 2,
+      "last_action_type": "move",
+      "last_action_target": "Earthquake",
+      "previous_active": "Corviknight",
+      "times_entered": {"Garchomp": 2, "Corviknight": 2, "Clefable": 1},
+      "voluntary_actions": 5,
+      "voluntary_switches": 2
+    }
   },
   "opponent": {
     "active": {
@@ -34,6 +43,15 @@
       {"species": "Ferrothorn", "hp": 1.0, "status": "none"},
       {"species": "Tapu Koko", "hp": 1.0, "status": "none"}
     ],
-    "side_conditions": {"stealth_rock": 0, "spikes": 1, "toxic_spikes": 0, "sticky_web": 0}
+    "side_conditions": {"stealth_rock": 0, "spikes": 1, "toxic_spikes": 0, "sticky_web": 0},
+    "history": {
+      "active_turns_in": 3,
+      "last_action_type": "move",
+      "last_action_target": "Magma Storm",
+      "previous_active": "Toxapex",
+      "times_entered": {"Heatran": 2, "Toxapex": 2},
+      "voluntary_actions": 5,
+      "voluntary_switches": 1
+    }
   }
 }

@@ -84,6 +84,31 @@ class OpponentPredictor(Protocol):
     def predict(self, state: dict[str, Any], top_k: int = 3) -> list[dict[str, Any]]: ...
 
 
+HISTORY_FIELDS = (
+    "active_turns_in",
+    "last_action_type",
+    "last_action_target",
+    "previous_active",
+    "times_entered",
+    "voluntary_actions",
+    "voluntary_switches",
+)
+
+
+def _history_row(predicted: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+    """Ranker history fields from each side's optional ``history`` block (see the README)."""
+    row: dict[str, Any] = {}
+    history = predicted.get("history")
+    if history:
+        row.update({name: history[name] for name in HISTORY_FIELDS if name in history})
+    other_history = other.get("history")
+    if other_history:
+        for name in ("last_action_type", "last_action_target"):
+            if name in other_history:
+                row[f"opponent_{name}"] = other_history[name]
+    return row
+
+
 def opponent_view(state: dict[str, Any]) -> dict[str, Any]:
     """Flat ranker row where ``active_*`` is the opponent (the side being predicted)."""
     player, opponent = state["player"], state["opponent"]
@@ -109,6 +134,7 @@ def opponent_view(state: dict[str, Any]) -> dict[str, Any]:
         "available_switches": [mon["species"] for mon in opp_bench],
         "bench_hp": {mon["species"]: float(mon.get("hp", 1.0)) for mon in opp_bench},
         "bench_status": {mon["species"]: mon.get("status", "none") for mon in opp_bench},
+        **_history_row(opponent, player),
     }
     for stat in BOOST_STATS:
         row[f"active_{stat}_boost"] = int((opp_active.get("boosts") or {}).get(stat, 0))

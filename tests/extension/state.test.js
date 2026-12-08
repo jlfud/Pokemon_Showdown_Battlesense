@@ -102,3 +102,33 @@ test("opponent comes from mySide.foe when present", () => {
   const { state } = buildBattleSenseState(battle, mockRequest());
   assert.equal(state.opponent.active.species, "Heatran");
 });
+
+test("attaches each side's history from the protocol log", () => {
+  const battle = mockBattle();
+  battle.mySide.sideid = "p2";
+  battle.stepQueue = [
+    "|switch|p1a: Heatran|Heatran, F|100/100",
+    "|switch|p2a: Corviknight|Corviknight, F|100/100",
+    "|turn|1",
+    "|switch|p2a: Garchomp|Garchomp, M|100/100",
+    "|move|p1a: Heatran|Magma Storm|p2a: Garchomp",
+    "|turn|2",
+  ];
+  const { state } = buildBattleSenseState(battle, mockRequest());
+  assert.deepEqual(state.player.history, {
+    active_turns_in: 1,
+    last_action_type: "switch",
+    last_action_target: "Garchomp",
+    previous_active: "Corviknight",
+    times_entered: { Corviknight: 1, Garchomp: 1 },
+    voluntary_actions: 1,
+    voluntary_switches: 1,
+  });
+  assert.equal(state.opponent.history.last_action_target, "Magma Storm");
+  assert.equal(state.opponent.history.active_turns_in, 2);
+});
+
+test("leaves history out when the client has no protocol log", () => {
+  const { state } = buildBattleSenseState(mockBattle(), mockRequest());
+  assert.equal(state.player.history, undefined);
+});

@@ -25,7 +25,7 @@ Shows, during a Pokemon Showdown battle:
 
 | File | World | Job |
 |---|---|---|
-| `state.js` | page | Converts Showdown's `battle` + `request` objects into the BattleSense state (`examples/recommend_state.json`). Pure functions, tested with Node. |
+| `state.js` | page | Converts Showdown's `battle` + `request` objects into the BattleSense state (`examples/recommend_state.json`). Also replays the battle's protocol log (`battle.stepQueue`) to fill each side's `history` block, a port of the history fields in `src/data/parse_logs.py`. Pure functions, tested with Node; `tests/test_extension_history.py` checks the port against the parser. |
 | `bridge.js` | page | Polls the open battle room once a second and posts the state when it changes. Read-only. |
 | `content.js` | isolated | Receives states, asks the background worker for a recommendation, draws the panel. |
 | `background.js` | service worker | Calls `POST http://127.0.0.1:8765/recommend`. |

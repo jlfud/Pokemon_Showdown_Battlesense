@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from src.models.predict_ranker import RankerPredictor
-from src.recommendation.engine import Recommender, player_actions, player_choice_view
+from src.recommendation.engine import HISTORY_FIELDS, Recommender, player_actions, player_choice_view
 from src.recommendation.outcomes import Mon, damage_fraction
 
 
@@ -49,6 +49,13 @@ def movesets(rows: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[str]
         if row["label_action_type"] == "move":
             used[key][row["label_target"]] = None
     return {key: list(moves) for key, moves in used.items()}
+
+
+def _history(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The engine's per-side ``history`` block from one decision row, if the row has history fields."""
+    if row is None or "active_turns_in" not in row:
+        return None
+    return {name: row[name] for name in HISTORY_FIELDS if name in row}
 
 
 def build_state(
@@ -83,7 +90,7 @@ def build_state(
         others = [s for s in row["opponent_team_species"] if s != row["opponent_species"]]
         foe_bench = [{"species": s, "hp": 1.0, "status": "none"} for s in others[: row["opponent_remaining"] - 1]]
         foe_last_move = "none"
-    return {
+    state = {
         "turn_number": row["turn_number"],
         "weather": row["weather"],
         "terrain": row["terrain"],
@@ -113,6 +120,16 @@ def build_state(
         },
         "_foe_side": foe_side,
     }
+    player_history = _history(row)
+    if player_history is not None:
+        state["player"]["history"] = player_history
+        foe_history = _history(foe_row) or {
+            # No foe row this turn: its last action is still known from ours.
+            "last_action_type": row.get("opponent_last_action_type", "none"),
+            "last_action_target": row.get("opponent_last_action_target", "none"),
+        }
+        state["opponent"]["history"] = foe_history
+    return state
 
 
 def _strongest_attack(state: dict[str, Any]) -> list[tuple[str, str]]:

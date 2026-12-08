@@ -134,6 +134,118 @@
     };
   }
 
+  // ---- Battle history -------------------------------------------------------
+  // A port of the history fields in src/data/parse_logs.py, so the ranker sees
+  // the same history at serve time as in training.  Keep the two in step.
+  const SIDES = ["p1", "p2"];
+  const FORCED_SWITCH_ITEMS = new Set(["Eject Button", "Eject Pack"]);
+  const FORCED_SWITCH_ABILITIES = new Set(["ability: Emergency Exit", "ability: Wimp Out"]);
+
+  function sideOf(ident) {
+    const side = String(ident || "").trim().slice(0, 2);
+    return SIDES.includes(side) ? side : null;
+  }
+
+  function isFainted(condition) {
+    return String(condition || "").trim().split(/\s+/).includes("fnt");
+  }
+
+  function hasFrom(values) {
+    return values.some((value) => String(value).startsWith("[from]"));
+  }
+
+  /**
+   * Replays protocol lines ("|switch|p1a: ...|...") and returns, per side, the
+   * engine's `history` block as of the latest turn.  Species are keyed by the
+   * name in the switch details, which is what the side builders use.
+   */
+  function historyFromLog(lines) {
+    const fresh = () => ({
+      activeSpecies: null,
+      activeSince: 0,
+      timesEntered: {},
+      previousActive: "none",
+      lastAction: ["none", "none"],
+      voluntaryActions: 0,
+      voluntarySwitches: 0,
+    });
+    const sides = { p1: fresh(), p2: fresh() };
+    const needsReplacement = new Set();
+    let turn = null;
+    let acted = new Set();
+
+    const record = (side, type, target) => {
+      if (turn === null || acted.has(side)) return;
+      acted.add(side);
+      const h = sides[side];
+      h.lastAction = [type, target];
+      h.voluntaryActions += 1;
+      if (type === "switch") h.voluntarySwitches += 1;
+    };
+
+    for (const line of lines || []) {
+      if (typeof line !== "string" || !line.startsWith("|")) continue;
+      const parts = line.split("|").slice(1);
+      const event = parts[0];
+      if (event === "turn" && parts.length >= 2) {
+        const value = Number.parseInt(parts[1], 10);
+        turn = Number.isNaN(value) ? null : value;
+        acted = new Set();
+      } else if ((event === "switch" || event === "drag" || event === "replace") && parts.length >= 4) {
+        const side = sideOf(parts[1]);
+        if (!side) continue;
+        const species = speciesFromDetails(parts[2]);
+        const forced =
+          event !== "switch" || needsReplacement.has(side) || hasFrom(parts.slice(4)) || turn === null;
+        if (!forced) record(side, "switch", species);
+        const h = sides[side];
+        if (event !== "replace") {
+          if (h.activeSpecies) h.previousActive = h.activeSpecies;
+          h.timesEntered[species] = (h.timesEntered[species] || 0) + 1;
+          h.activeSince = turn || 0;
+        }
+        h.activeSpecies = species;
+        needsReplacement.delete(side);
+        if (isFainted(parts[3])) needsReplacement.add(side);
+      } else if (event === "move" && parts.length >= 3) {
+        const side = sideOf(parts[1]);
+        if (side && !hasFrom(parts.slice(3)) && !needsReplacement.has(side)) record(side, "move", parts[2]);
+      } else if ((event === "-damage" || event === "-heal" || event === "-sethp") && parts.length >= 3) {
+        const side = sideOf(parts[1]);
+        if (side && isFainted(parts[2])) needsReplacement.add(side);
+      } else if (event === "faint" && parts.length >= 2) {
+        const side = sideOf(parts[1]);
+        if (side) needsReplacement.add(side);
+      } else if (event === "-enditem" && parts.length >= 3) {
+        const side = sideOf(parts[1]);
+        if (side && !hasFrom(parts.slice(3)) && FORCED_SWITCH_ITEMS.has(parts[2])) needsReplacement.add(side);
+      } else if (event === "-activate" && parts.length >= 3) {
+        const side = sideOf(parts[1]);
+        if (side && FORCED_SWITCH_ABILITIES.has(parts[2])) needsReplacement.add(side);
+      }
+    }
+
+    const result = {};
+    for (const side of SIDES) {
+      const h = sides[side];
+      result[side] = {
+        active_turns_in: Math.max(0, (turn || 0) - h.activeSince),
+        last_action_type: h.lastAction[0],
+        last_action_target: h.lastAction[1],
+        previous_active: h.previousActive,
+        times_entered: { ...h.timesEntered },
+        voluntary_actions: h.voluntaryActions,
+        voluntary_switches: h.voluntarySwitches,
+      };
+    }
+    return result;
+  }
+
+  // The client keeps every protocol line of the battle in stepQueue.
+  function battleLog(battle) {
+    return Array.isArray(battle?.stepQueue) ? battle.stepQueue : null;
+  }
+
   /**
    * Returns {state, reason}.  `state` is null when there is nothing to
    * recommend yet (team preview, waiting for the opponent, spectating).
@@ -146,6 +258,13 @@
     const player = playerSide(battle, request);
     const opponent = opponentSide(battle);
     if (!player || !opponent) return { state: null, reason: "Battle has not started" };
+    const log = battleLog(battle);
+    if (log) {
+      const history = historyFromLog(log);
+      const mine = battle.mySide?.sideid === "p2" ? "p2" : "p1";
+      player.history = history[mine];
+      opponent.history = history[mine === "p1" ? "p2" : "p1"];
+    }
     return {
       state: {
         turn_number: battle.turn || 1,
@@ -158,7 +277,7 @@
     };
   }
 
-  const api = { buildBattleSenseState, parseCondition, speciesFromDetails, hazardsOf, toId };
+  const api = { buildBattleSenseState, historyFromLog, parseCondition, speciesFromDetails, hazardsOf, toId };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BattleSenseState = api;
 })(typeof window !== "undefined" ? window : globalThis);
