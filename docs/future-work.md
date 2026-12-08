@@ -51,19 +51,18 @@ move implies physical attacks, and likely coverage for the Pokemon's checks.
 Too few unusual sets exist in the data to learn this, so it would be a
 hand-written rule.
 
-## Lead recommendation at team preview (on hold)
+## Lead recommendation: engine adds nothing yet
 
-Requested: before the battle, recommend which Pokemon to lead with. Sketch:
+Built in `src/recommendation/leads.py` (`/lead`, shown at team preview). On
+validation the fitted prior (5.0) makes the pick almost exactly the most
+common lead: 35.3% top-1 vs 35.4% for lead rates alone, and the engine alone
+gets 20.8% (random 16.7%). Ideas:
 
-- Measure how often each species leads, per team, from the replay logs (the
-  first `|switch|` per side before `|turn|1`), on the training split.
-- Predict the opponent's lead from those rates over their previewed team.
-- Score each of the player's six against each likely opposing lead with the
-  engine (value of turn 1 with the best move), weighted by the lead
-  probabilities, plus the player's own lead rate as a prior.
-- Check agreement with real leads on validation; then add a `/lead` endpoint,
-  build the state from `request.side.pokemon` and `battle.farSide.pokemon` when
-  `request.teamPreview` is set, and show it in the panel.
+- Value a lead over more than one turn (hazard setting, pivoting, being
+  forced out), or learn lead value from win rates in the replays.
+- Condition the opponent's lead on the player's team (pair counts), not only
+  on their own six.
+- Show the engine's pick next to the typical pick, as for moves.
 
 ## Smaller gaps
 

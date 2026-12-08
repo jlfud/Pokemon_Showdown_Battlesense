@@ -4,12 +4,14 @@ Endpoints:
     GET  /health      -> {"status": "ok"}
     POST /recommend   -> recommendation for a player-perspective battle state
                          (schema: examples/recommend_state.json)
+    POST /lead        -> lead recommendation at team preview
+                         (schema: examples/lead_state.json; needs models/lead_model.json)
 
 Run with:
     python -m src.api.server            # listens on http://127.0.0.1:8765
     python -m src.api.server --log-file logs/recommendations.jsonl
 
-With ``--log-file``, every /recommend call appends one JSON line holding the
+With ``--log-file``, every /recommend and /lead call appends one JSON line holding the
 state the extension sent and the recommendation returned, for offline review.
 
 Only the standard library is used, so no web framework needs installing.
@@ -28,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from src.recommendation.engine import Recommender
+from src.recommendation.leads import LEAD_FILE, LeadRecommender
 
 
 DEFAULT_PORT = 8765
@@ -43,15 +46,19 @@ class RecommendationLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
 
-    def write(self, state: Any, result: dict[str, Any]) -> None:
+    def write(self, state: Any, result: dict[str, Any], endpoint: str = "/recommend") -> None:
         entry = {"time": datetime.now(timezone.utc).isoformat(), "state": state, "result": result}
+        if endpoint != "/recommend":
+            entry["endpoint"] = endpoint
         line = json.dumps(entry) + "\n"
         with self._lock, self.path.open("a", encoding="utf-8") as handle:
             handle.write(line)
 
 
 def make_handler(
-    recommender: Recommender, recommendation_log: RecommendationLog | None = None
+    recommender: Recommender,
+    recommendation_log: RecommendationLog | None = None,
+    lead_recommender: LeadRecommender | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "BattleSense/1.0"
@@ -77,7 +84,17 @@ def make_handler(
                 self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            if self.path != "/recommend":
+            if self.path == "/recommend":
+                handle = recommender.recommend
+            elif self.path == "/lead" and lead_recommender is not None:
+                handle = lead_recommender.recommend
+            elif self.path == "/lead":
+                self._send(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"error": f"no lead model; run python -m src.recommendation.leads build (needs {LEAD_FILE})"},
+                )
+                return
+            else:
                 self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
             length = int(self.headers.get("Content-Length") or 0)
@@ -86,7 +103,7 @@ def make_handler(
                 return
             try:
                 state = json.loads(self.rfile.read(length))
-                result = recommender.recommend(state)
+                result = handle(state)
             except json.JSONDecodeError as error:
                 self._send(HTTPStatus.BAD_REQUEST, {"error": f"invalid JSON: {error}"})
             except (KeyError, TypeError, ValueError) as error:
@@ -98,7 +115,7 @@ def make_handler(
                 self._send(HTTPStatus.OK, result)
                 if recommendation_log is not None:
                     try:
-                        recommendation_log.write(state, result)
+                        recommendation_log.write(state, result, self.path)
                     except OSError:
                         log.exception("could not write the recommendation log")
 
@@ -113,8 +130,9 @@ def make_server(
     host: str = "127.0.0.1",
     port: int = DEFAULT_PORT,
     recommendation_log: RecommendationLog | None = None,
+    lead_recommender: LeadRecommender | None = None,
 ) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(recommender, recommendation_log))
+    return ThreadingHTTPServer((host, port), make_handler(recommender, recommendation_log, lead_recommender))
 
 
 def main() -> None:
@@ -128,7 +146,13 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     recommendation_log = RecommendationLog(args.log_file) if args.log_file else None
-    server = make_server(Recommender(model_dir=args.model_dir), args.host, args.port, recommendation_log)
+    recommender = Recommender(model_dir=args.model_dir)
+    lead_recommender = None
+    if (args.model_dir / LEAD_FILE).exists():
+        lead_recommender = LeadRecommender.load(recommender, args.model_dir)
+    else:
+        print(f"No {args.model_dir / LEAD_FILE}: /lead is off", flush=True)
+    server = make_server(recommender, args.host, args.port, recommendation_log, lead_recommender)
     print(f"BattleSense API listening on http://{args.host}:{args.port}", flush=True)
     if recommendation_log:
         print(f"Logging recommendations to {recommendation_log.path}", flush=True)

@@ -324,11 +324,23 @@ class Recommender:
 
     def opponent_distribution(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         predictions = self.predictor.predict(opponent_view(state), top_k=1000)
+        if float(state["opponent"]["active"].get("hp", 1.0)) <= 0:
+            predictions = self._replacements(state, predictions)
         total = sum(prediction["probability"] for prediction in predictions)
         if total <= 0:
             return []
         distribution = [{**prediction, "probability": prediction["probability"] / total} for prediction in predictions]
         return self._with_unseen_move(state, distribution)
+
+    @staticmethod
+    def _replacements(state: dict[str, Any], predictions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A fainted opponent can only be replaced: keep the predicted switches,
+        or spread evenly over the living bench if none were predicted."""
+        living = [mon["species"] for mon in state["opponent"].get("bench", []) if float(mon.get("hp", 1.0)) > 0]
+        switches = [p for p in predictions if p["action_type"] == "switch" and p["target"] in living]
+        if switches:
+            return switches
+        return [{"action_type": "switch", "target": species, "probability": 1.0} for species in living]
 
     def _with_unseen_move(self, state: dict[str, Any], distribution: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Move some probability to stand-in attacks for a move the ranker never considered."""
@@ -355,8 +367,12 @@ class Recommender:
         total = sum(listed) or 1.0
         return np.array([math.log(max(p / total, PRIOR_FLOOR)) for p in listed])
 
-    def evaluate_actions(self, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def evaluate_actions(
+        self, state: dict[str, Any], actions: list[tuple[str, str]] | None = None
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Simulate every (player action, opponent action) pair once.
+
+        ``actions`` limits the player actions evaluated (default: all legal ones).
 
         Returns the opponent distribution and, per legal player action, the
         expected change in each position component (``components``), the change
@@ -387,7 +403,7 @@ class Recommender:
         baseline = position_components(player, opponent, player_movesets, opponent_movesets, weather)
 
         evaluated = []
-        for action in player_actions(state):
+        for action in actions if actions is not None else player_actions(state):
             components = np.zeros(len(COMPONENTS))
             dealt = taken = ko_dealt = ko_taken = 0.0
             responses = []

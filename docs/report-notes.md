@@ -81,6 +81,24 @@ Headline results are in the [README](../README.md#results); open ideas are in
   outside the ranker's candidates (5.8% with no moves revealed; 19.4% after
   one off-meta move is revealed), simulated as a mix of stand-in attacks.
 
+### Lead recommendation (team preview)
+
+- **Lead rates** from the training replays: how often each species leads when
+  it is on a team, smoothed towards 1/6 with 6 pseudo-teams. The opponent's
+  lead distribution is the rates over their six, normalised. *Why:* at team
+  preview only species are known; usage is the only signal.
+- **Matchup value:** for each of the player's six against each opposing lead,
+  the engine evaluates turn 1 and takes the best move's expected value,
+  averaged over the opponent's lead distribution (36 evaluations, about 0.5 s).
+- **Score = value + prior × log(lead rate)**, the same form as in battle, with
+  `prior` fitted on validation by top-1 agreement with real leads.
+- **Validation** (`results/metrics/lead_fit_validation.json`): lead rates alone
+  pick the real lead 34.2% top-1 / 54.9% top-2 on 14,976 validation teams
+  (uniform: 16.7% / 33.3%). On 800 sides (400 battles, ±3.3 points at 95%),
+  the engine alone matches 20.8% (top-2 38.5%), the prior alone 35.4%, and the
+  fitted combination (prior = 5.0) 35.3%. The player's moves come from what
+  they used in the replay, so the engine sees partial movesets there.
+
 ### Extension
 
 - **Manifest V3 Chrome extension plus a local Python API** at
@@ -106,5 +124,7 @@ Headline results are in the [README](../README.md#results); open ideas are in
 | Switch-target prediction is the weak spot: the model often knows a switch is coming but not to which Pokemon (18.4% top-1 on switches before the new features) | Evaluation breakdown by action type | Improved to about 24.8% with new features | Ablation tables above |
 | After the weights were fitted, the offline evaluator still scored the engine with the original hand-set weights | Code review while adding the unseen-move estimate | Fixed before the final test run | `src/evaluation/evaluate_recommender.py` |
 | Rare species have little data (e.g. 121 Thundurus-Therian move decisions in 50k battles), so their predictions lean on global frequencies | Investigating the Heatran recommendation | Open: inherent in the data | — |
+| The lead recommender adds nothing over lead rates: the engine alone barely beats random (20.8% vs 16.7% top-1, ±2.8 points), and the fitted prior (5.0) makes the pick almost exactly the most common lead (35.3% vs 35.4% for rates alone) | Fitting the lead prior on validation | Open: same issue as in battle, stronger; a one-turn lookahead says little about a lead's value over a game | `results/metrics/lead_fit_validation.json` |
+| The panel stalled after both active Pokemon fainted: the Showdown client empties a fainted Pokemon's slot, so the extension found no opponent and sent nothing ("Battle has not started"); the engine would also have predicted moves from a fainted opponent | A live battle | Fixed: the fainted Pokemon stays as a 0-HP active and the engine predicts only its replacement | `tests/extension/state.test.js`, `tests/test_recommendation.py` |
 | The panel froze on "Thinking…" after the extension was reloaded without refreshing the tab | A live session | Fixed: the panel now asks for a refresh | `extension/content.js` |
 | Minor train/serve gaps: history mid-turn after a U-turn; form names (e.g. Urshifu) in history | Reviewing the history port | Open, small | `docs/future-work.md` |

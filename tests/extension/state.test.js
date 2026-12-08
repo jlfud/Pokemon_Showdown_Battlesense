@@ -1,7 +1,7 @@
 // Run with: node --test tests/extension/*.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildBattleSenseState, parseCondition } = require("../../extension/state.js");
+const { buildBattleSenseState, buildLeadState, parseCondition } = require("../../extension/state.js");
 
 function mockBattle() {
   const heatran = {
@@ -131,4 +131,35 @@ test("attaches each side's history from the protocol log", () => {
 test("leaves history out when the client has no protocol log", () => {
   const { state } = buildBattleSenseState(mockBattle(), mockRequest());
   assert.equal(state.player.history, undefined);
+});
+
+test("team preview returns a lead state with both teams", () => {
+  const battle = mockBattle();
+  const request = { ...mockRequest(), teamPreview: true };
+  const { state, reason, leadState } = buildBattleSenseState(battle, request);
+  assert.equal(state, null);
+  assert.equal(reason, "Team preview");
+  assert.equal(leadState.weather, "sandstorm");
+  assert.deepEqual(leadState.player.team.map((m) => m.species), ["Garchomp", "Corviknight", "Clefable", "Dragapult"]);
+  assert.deepEqual(leadState.player.team[0].moves, ["earthquake", "scaleshot", "stealthrock", "swordsdance"]);
+  assert.deepEqual(leadState.opponent.team, [
+    { species: "Heatran" }, { species: "Landorus-Therian" }, { species: "Toxapex" },
+  ]);
+  assert.equal(buildLeadState({ farSide: { pokemon: [] } }, request), null);
+});
+
+test("double faint keeps the fainted opponent as a 0-HP active", () => {
+  const battle = mockBattle();
+  const heatran = battle.farSide.active[0];
+  Object.assign(heatran, { fainted: true, hp: 0 });
+  battle.farSide.active = [null]; // the client empties the slot on faint
+  battle.farSide.lastPokemon = heatran;
+  const request = mockRequest();
+  request.forceSwitch = [true];
+  request.side.pokemon[0].condition = "0 fnt";
+  const { state, reason } = buildBattleSenseState(battle, request);
+  assert.equal(reason, null);
+  assert.equal(state.opponent.active.species, "Heatran");
+  assert.equal(state.opponent.active.hp, 0);
+  assert.equal(state.player.active.hp, 0);
 });

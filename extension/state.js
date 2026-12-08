@@ -114,7 +114,9 @@
   function opponentSide(battle) {
     // mySide.foe is the opponent even if the viewpoint was swapped; farSide is the fallback.
     const side = battle?.mySide?.foe || battle?.farSide;
-    const active = side?.active?.[0];
+    // A fainted active leaves the slot empty until its replacement comes in
+    // (after a double faint both sides pick at once); keep it as a 0-HP active.
+    const active = side?.active?.[0] || (side?.lastPokemon?.fainted ? side.lastPokemon : null);
     if (!active) return null;
     const activeSpecies = speciesOf(active);
     const bench = (side.pokemon || [])
@@ -247,14 +249,31 @@
   }
 
   /**
+   * Team-preview state for /lead (schema: examples/lead_state.json): the
+   * player's six from the request, with movesets, and the opponent's previewed
+   * species.  Returns null if either side's team is not known yet.
+   */
+  function buildLeadState(battle, request) {
+    const mine = (request?.side?.pokemon || []).map((mon) => ({
+      species: speciesFromDetails(mon.details),
+      moves: mon.moves || [],
+    }));
+    const foe = battle?.mySide?.foe || battle?.farSide;
+    const theirs = (foe?.pokemon || []).map((mon) => ({ species: speciesOf(mon) })).filter((mon) => mon.species);
+    if (!mine.length || !theirs.length) return null;
+    return { weather: toId(battle?.weather) || "none", player: { team: mine }, opponent: { team: theirs } };
+  }
+
+  /**
    * Returns {state, reason}.  `state` is null when there is nothing to
    * recommend yet (team preview, waiting for the opponent, spectating).
+   * During team preview it also returns `leadState` for /lead.
    */
   function buildBattleSenseState(battle, request) {
     if (!battle) return { state: null, reason: "No battle open" };
     if (!request) return { state: null, reason: "Spectating or waiting for the battle to start" };
     if (request.wait) return { state: null, reason: "Waiting for the opponent" };
-    if (request.teamPreview) return { state: null, reason: "Team preview" };
+    if (request.teamPreview) return { state: null, reason: "Team preview", leadState: buildLeadState(battle, request) };
     const player = playerSide(battle, request);
     const opponent = opponentSide(battle);
     if (!player || !opponent) return { state: null, reason: "Battle has not started" };
@@ -277,7 +296,7 @@
     };
   }
 
-  const api = { buildBattleSenseState, historyFromLog, parseCondition, speciesFromDetails, hazardsOf, toId };
+  const api = { buildBattleSenseState, buildLeadState, historyFromLog, parseCondition, speciesFromDetails, hazardsOf, toId };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BattleSenseState = api;
 })(typeof window !== "undefined" ? window : globalThis);

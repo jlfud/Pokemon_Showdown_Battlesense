@@ -120,3 +120,22 @@ def test_end_to_end_with_trained_ranker():
     result = Recommender().recommend(_state())
     assert result["recommended"] is not None
     assert len(result["recommendations"]) == 7
+
+
+def test_fainted_opponent_can_only_switch():
+    state = _state()
+    state["player"]["active"].update(hp=0.0, moves=[])
+    state["opponent"]["active"]["hp"] = 0.0
+    predictor = FixedPredictor(
+        [
+            {"action_type": "move", "target": "Magma Storm", "probability": 0.6},
+            {"action_type": "switch", "target": "Ferrothorn", "probability": 0.4},
+        ]
+    )
+    result = Recommender(predictor=predictor).recommend(state)
+    assert [(p["action_type"], p["target"]) for p in result["opponent_predictions"]] == [("switch", "Ferrothorn")]
+    assert all(item["action_type"] == "switch" for item in result["recommendations"])
+
+    # Nothing predicted for the bench: spread evenly over the living bench.
+    result = Recommender(predictor=FixedPredictor(predictor.predictions[:1])).recommend(state)
+    assert len(result["opponent_predictions"]) == 4

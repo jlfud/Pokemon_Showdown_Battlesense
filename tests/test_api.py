@@ -50,3 +50,33 @@ def test_bad_state_is_rejected_not_crashing(base_url):
     with pytest.raises(urllib.error.HTTPError) as error:
         _post(f"{base_url}/recommend", b"not json")
     assert error.value.code == 400
+
+
+def test_lead_is_unavailable_without_a_lead_model(base_url):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        _post(f"{base_url}/lead", Path("examples/lead_state.json").read_bytes())
+    assert error.value.code == 503
+
+
+def test_lead_returns_ranked_leads():
+    from collections import Counter
+
+    from src.recommendation.leads import LeadRates, LeadRecommender
+
+    predictor = FixedPredictor([{"action_type": "move", "target": "Magma Storm", "probability": 1.0}])
+    recommender = Recommender(predictor=predictor)
+    leader = LeadRecommender(recommender, LeadRates(Counter(), Counter()))
+    server = make_server(recommender, port=0, lead_recommender=leader)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/lead"
+        status, _, payload = _post(url, Path("examples/lead_state.json").read_bytes())
+        assert status == 200
+        assert len(payload["leads"]) == 6 and len(payload["opponent_leads"]) == 6
+        with pytest.raises(urllib.error.HTTPError) as error:
+            _post(url, b'{"player": {"team": []}, "opponent": {"team": []}}')
+        assert error.value.code == 422
+    finally:
+        server.shutdown()
+        server.server_close()

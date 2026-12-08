@@ -1,5 +1,6 @@
 // Isolated-world content script: receives battle states from bridge.js, asks
-// the background worker for a recommendation, and renders the overlay panel.
+// the background worker for a recommendation (or a lead at team preview), and
+// renders the overlay panel.
 (function () {
   "use strict";
   let requestCounter = 0;
@@ -45,50 +46,84 @@
     return `${Math.round(value * 100)}%`;
   }
 
-  function render(result, tier) {
-    const best = result.recommended;
-    const warning = /gen ?8/i.test(tier) ? "" : "Trained on Gen 8 OU — other formats may be less accurate.";
-    setStatus(warning);
+  function signed(value) {
+    return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
+  }
 
+  // Fills the two panel sections: a ranked list of choices and a list of opponent probabilities.
+  function renderSections({ label, best, rows, predictLabel, predictions }) {
+    $(".bs-recommend .bs-label").textContent = label;
     $(".bs-recommend").hidden = !best;
     if (best) {
-      $(".bs-best").textContent = actionLabel(best.action_type, best.target);
+      $(".bs-best").textContent = best;
       const list = $(".bs-actions");
       list.replaceChildren();
-      for (const item of result.recommendations.slice(0, 5)) {
+      for (const [text, detailText] of rows) {
         const row = document.createElement("li");
         const name = document.createElement("span");
-        name.textContent = actionLabel(item.action_type, item.target);
+        name.textContent = text;
         const detail = document.createElement("span");
         detail.className = "bs-detail";
-        const parts = [`EV ${item.expected_value >= 0 ? "+" : ""}${item.expected_value.toFixed(2)}`];
-        if (item.ko_probability >= 0.05) parts.push(`KO ${percent(item.ko_probability)}`);
-        if (item.fainted_probability >= 0.05) parts.push(`faint ${percent(item.fainted_probability)}`);
-        detail.textContent = parts.join(" · ");
+        detail.textContent = detailText;
         row.append(name, detail);
         list.appendChild(row);
       }
     }
 
-    const predictions = result.opponent_predictions || [];
+    $(".bs-predict .bs-label").textContent = predictLabel;
     $(".bs-predict").hidden = predictions.length === 0;
     const list = $(".bs-predictions");
     list.replaceChildren();
-    for (const prediction of predictions) {
+    for (const [text, probability] of predictions) {
       const row = document.createElement("li");
       const name = document.createElement("span");
-      name.textContent = actionLabel(prediction.action_type, prediction.target);
+      name.textContent = text;
       const bar = document.createElement("span");
       bar.className = "bs-bar";
       const fill = document.createElement("span");
-      fill.style.width = percent(prediction.probability);
+      fill.style.width = percent(probability);
       bar.appendChild(fill);
       const value = document.createElement("span");
       value.className = "bs-detail";
-      value.textContent = percent(prediction.probability);
+      value.textContent = percent(probability);
       row.append(name, bar, value);
       list.appendChild(row);
     }
+  }
+
+  function formatWarning(tier) {
+    return /gen ?8/i.test(tier) ? "" : "Trained on Gen 8 OU — other formats may be less accurate.";
+  }
+
+  function render(result, tier) {
+    setStatus(formatWarning(tier));
+    const best = result.recommended;
+    renderSections({
+      label: "Recommended",
+      best: best && actionLabel(best.action_type, best.target),
+      rows: (result.recommendations || []).slice(0, 5).map((item) => {
+        const parts = [`score ${signed(item.score)}`];
+        if (item.ko_probability >= 0.05) parts.push(`KO ${percent(item.ko_probability)}`);
+        if (item.fainted_probability >= 0.05) parts.push(`faint ${percent(item.fainted_probability)}`);
+        return [actionLabel(item.action_type, item.target), parts.join(" · ")];
+      }),
+      predictLabel: "Opponent likely to…",
+      predictions: (result.opponent_predictions || []).map((p) => [actionLabel(p.action_type, p.target), p.probability]),
+    });
+  }
+
+  function renderLead(result, tier) {
+    setStatus(formatWarning(tier));
+    renderSections({
+      label: "Lead with",
+      best: result.recommended?.species,
+      rows: (result.leads || []).map((item) => [
+        item.species,
+        [`score ${signed(item.score)}`, item.best_move].filter(Boolean).join(" · "),
+      ]),
+      predictLabel: "Opponent likely leads",
+      predictions: (result.opponent_leads || []).slice(0, 5).map((p) => [p.species, p.probability]),
+    });
   }
 
   window.addEventListener("message", (event) => {
@@ -101,7 +136,7 @@
       return;
     }
     if (data?.type !== "battlesense:state") return;
-    if (!data.state) {
+    if (!data.state && !data.leadState) {
       setStatus(data.reason || "Waiting…");
       return;
     }
@@ -113,21 +148,22 @@
       return;
     }
     try {
-      sendRecommend(data, requestId);
+      if (data.state) send("battlesense:recommend", data.state, requestId, (result) => render(result, data.tier));
+      else send("battlesense:lead", data.leadState, requestId, (result) => renderLead(result, data.tier));
     } catch (error) {
       setStatus(`${error.message || error}. Refresh this page.`, true);
     }
   });
 
-  function sendRecommend(data, requestId) {
-    chrome.runtime.sendMessage({ type: "battlesense:recommend", state: data.state }, (response) => {
+  function send(type, state, requestId, onResult) {
+    chrome.runtime.sendMessage({ type, state }, (response) => {
       if (requestId !== requestCounter) return; // a newer turn already started
       if (chrome.runtime.lastError || !response) {
         setStatus(chrome.runtime.lastError?.message || "No response from extension", true);
       } else if (!response.ok) {
         setStatus(response.error, true);
       } else {
-        render(response.result, data.tier);
+        onResult(response.result);
       }
     });
   }

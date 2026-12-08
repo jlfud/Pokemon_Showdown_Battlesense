@@ -1,0 +1,23 @@
+{
+  "weather": "none",
+  "player": {
+    "team": [
+      {"species": "Garchomp", "moves": ["Earthquake", "Scale Shot", "Stealth Rock", "Swords Dance"]},
+      {"species": "Corviknight", "moves": ["Brave Bird", "Roost", "Defog", "U-turn"]},
+      {"species": "Clefable", "moves": ["Moonblast", "Soft-Boiled", "Calm Mind", "Flamethrower"]},
+      {"species": "Toxapex", "moves": ["Scald", "Toxic", "Recover", "Haze"]},
+      {"species": "Dragapult", "moves": ["Draco Meteor", "Shadow Ball", "Flamethrower", "U-turn"]},
+      {"species": "Heatran", "moves": ["Magma Storm", "Earth Power", "Taunt", "Stealth Rock"]}
+    ]
+  },
+  "opponent": {
+    "team": [
+      {"species": "Landorus-Therian"},
+      {"species": "Toxapex"},
+      {"species": "Ferrothorn"},
+      {"species": "Tapu Koko"},
+      {"species": "Urshifu-*"},
+      {"species": "Heatran"}
+    ]
+  }
+}

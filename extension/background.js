@@ -1,9 +1,12 @@
-// Service worker: forwards battle states from the page to the local BattleSense API.
+// Service worker: forwards battle states (and team-preview states) from the page
+// to the local BattleSense API.
 const API_URL = "http://127.0.0.1:8765";
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "battlesense:recommend") return false;
-  fetch(`${API_URL}/recommend`, {
+  const endpoints = { "battlesense:recommend": "/recommend", "battlesense:lead": "/lead" };
+  const endpoint = endpoints[message?.type];
+  if (!endpoint) return false;
+  fetch(`${API_URL}${endpoint}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(message.state),

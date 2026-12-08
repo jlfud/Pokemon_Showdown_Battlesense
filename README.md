@@ -30,7 +30,8 @@ Pokemon Showdown tab ──► extension reads battle state ──► POST 127.0
 | Opponent model (v2 ranker) | `src/models/candidates.py`, `train_ranker.py`, `predict_ranker.py` | Lists candidate actions for the opponent and scores each with XGBoost, then normalizes to probabilities. |
 | Earlier models | `train_stage1.py`, `train_specific_baselines.py`, `train_logreg.py`, `train_rf.py` | Move-vs-switch classifiers and a two-stage model, kept as baselines. |
 | Recommender | `src/recommendation/` | Expected-value engine with a one-turn damage and outcome simulator. Its score weights, plus a "what would a typical player do" prior from the ranker, are fitted to real player choices (`fit_weights.py`). It also allows for an opponent move the ranker never considered, at a rate measured from real battles (`unseen_moves.py`). |
-| API | `src/api/server.py` | Standard-library HTTP server the extension calls. |
+| Lead recommender | `src/recommendation/leads.py` | At team preview, ranks the player's six leads: each one's best turn-1 move against the opponent's likely leads (lead rates from training replays), plus a "typical lead" prior. |
+| API | `src/api/server.py` | Standard-library HTTP server the extension calls (`/recommend`, `/lead`). |
 | Extension | `extension/` | Reads the battle from the Showdown client and draws the panel. See [extension/README.md](extension/README.md). |
 | Evaluation | `src/evaluation/` | Validation and final test-set evaluation. |
 
@@ -53,7 +54,12 @@ python -m src.data.prepare_dataset                    # data/processed/ train/va
 python -m src.models.train_ranker                     # models/v2_ranker_* (needed by the server)
 python -m src.recommendation.unseen_moves             # models/unseen_moves.json, about 10 seconds
 python -m src.recommendation.fit_weights              # models/recommender_weights.json, about 2 minutes
+python -m src.recommendation.leads build --raw data/raw/gen8ou_battles.jsonl   # models/lead_model.json, lead rates
+python -m src.recommendation.leads fit --raw data/raw/gen8ou_battles.jsonl     # lead prior weight, about 7 minutes
 ```
+
+Without `lead_model.json` the server still runs, but `/lead` (the team-preview
+lead recommendation) is off. Re-run `leads fit` after refitting the weights.
 
 Without `recommender_weights.json` the server still runs, using the original
 hand-set weights and no player-choice prior. Without `unseen_moves.json` the
@@ -90,12 +96,14 @@ python -m src.models.train_rf
    **Load unpacked**, and choose the `extension/` folder.
 
 3. Start a Gen 8 OU battle on <https://play.pokemonshowdown.com>. The panel sits in
-   the bottom-right corner. It reads "Team preview" until turn 1 starts.
+   the bottom-right corner. At team preview it recommends a lead and shows the
+   opponent's likely leads; from turn 1 it recommends moves.
 
 To try the engine without a battle:
 
 ```bash
 python -m src.recommendation.engine examples/recommend_state.json
+curl -s -X POST --data @examples/lead_state.json http://127.0.0.1:8765/lead   # with the server running
 ```
 
 ## Results
@@ -160,6 +168,21 @@ player would pick. On validation battles held out from fitting (4,000 decisions,
 Almost all of the gain comes from the prior: the engine adds about one point on
 top of imitating typical play. These are validation numbers; the fitted weights
 were not scored on the test split.
+
+**Lead recommendation** (team preview; validation, not test;
+[results/metrics/lead_fit_validation.json](results/metrics/lead_fit_validation.json)).
+How often the top pick is the lead the player actually chose:
+
+| Method | Top-1 | Top-2 |
+|---|---:|---:|
+| Random | 16.7% | 33.3% |
+| Engine only (best turn-1 move value) | 20.8% | 38.5% |
+| Lead rates only | 35.4% | — |
+| **Engine + lead-rate prior** (used by the extension) | **35.3%** | **56.0%** |
+
+800 sides from 400 validation battles (±3.3 points at 95%); lead rates alone on
+all 14,976 validation teams: 34.2% top-1, 54.9% top-2. The pick is in practice
+the most common lead for that team; the engine adds nothing measurable.
 
 ## Limitations
 
