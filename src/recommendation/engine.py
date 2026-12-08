@@ -26,15 +26,17 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from src.data.game_data import base_stats
+from src.data.game_data import base_stats, move_entry
 from src.recommendation.outcomes import (
     BOOST_STATS,
     Mon,
     Side,
     damage_fraction,
+    effective_stat,
     entry_hazard_damage,
     simulate_turn,
 )
+from src.recommendation.unseen_moves import UNSEEN_FILE, UnseenMoveModel
 
 
 # Relative value of each status condition (scaled by ScoreWeights.status).
@@ -227,6 +229,13 @@ def stab_proxies(mon: Mon) -> list[str]:
     return [STAB_PROXIES[t][index] for t in mon.types if t in STAB_PROXIES]
 
 
+def unseen_move_proxies(attacker: Mon, type_weights: dict[str, float]) -> list[tuple[str, float]]:
+    """Stand-in attacks for a move nobody has seen: one per type, physical or special
+    by the attacker's higher boosted attacking stat, with the type's weight."""
+    index = 0 if effective_stat(attacker, "atk") >= effective_stat(attacker, "spa") else 1
+    return [(STAB_PROXIES[t][index], weight) for t, weight in type_weights.items() if t in STAB_PROXIES]
+
+
 def _threat(attacker: Mon, defender: Mon, movesets: dict[str, list[str]], weather: str) -> float:
     if not attacker.alive or not defender.alive:
         return 0.0
@@ -288,6 +297,10 @@ class Recommender:
     loaded from ``model_dir``, fitted weights are read from
     ``model_dir/recommender_weights.json`` if that file exists (see
     ``src.recommendation.fit_weights``); otherwise the hand-set defaults are used.
+
+    ``unseen`` adds a chance that the opponent uses a move the ranker never
+    considered (see ``src.recommendation.unseen_moves``).  Like the weights, it
+    is read from ``model_dir`` only when the ranker is loaded from there.
     """
 
     def __init__(
@@ -295,6 +308,7 @@ class Recommender:
         predictor: OpponentPredictor | None = None,
         model_dir: Path = Path("models"),
         weights: ScoreWeights | None = None,
+        unseen: UnseenMoveModel | None = None,
     ):
         if predictor is None:
             from src.models.predict_ranker import RankerPredictor
@@ -302,15 +316,36 @@ class Recommender:
             predictor = RankerPredictor(model_dir)
             if weights is None and (model_dir / WEIGHTS_FILE).exists():
                 weights = ScoreWeights.load(model_dir / WEIGHTS_FILE)
+            if unseen is None and (model_dir / UNSEEN_FILE).exists():
+                unseen = UnseenMoveModel.load(model_dir / UNSEEN_FILE)
         self.predictor = predictor
         self.weights = weights or ScoreWeights()
+        self.unseen = unseen
 
     def opponent_distribution(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         predictions = self.predictor.predict(opponent_view(state), top_k=1000)
         total = sum(prediction["probability"] for prediction in predictions)
         if total <= 0:
             return []
-        return [{**prediction, "probability": prediction["probability"] / total} for prediction in predictions]
+        distribution = [{**prediction, "probability": prediction["probability"] / total} for prediction in predictions]
+        return self._with_unseen_move(state, distribution)
+
+    def _with_unseen_move(self, state: dict[str, Any], distribution: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Move some probability to stand-in attacks for a move the ranker never considered."""
+        active = state["opponent"]["active"]
+        if self.unseen is None or not any(p["action_type"] == "move" for p in distribution):
+            return distribution
+        tables = getattr(self.predictor, "tables", None)
+        usual = tables.top_moves(active["species"], self.unseen.move_k) if tables is not None else []
+        chance = self.unseen.damaging_probability(active["species"], list(active.get("revealed_moves", [])), usual)
+        if chance <= 0:
+            return distribution
+        attacker = Mon.from_dict(active)
+        unseen = [
+            {"action_type": "move", "target": move, "probability": chance * weight, "unseen": True}
+            for move, weight in unseen_move_proxies(attacker, self.unseen.type_weights)
+        ]
+        return [{**p, "probability": p["probability"] * (1 - chance)} for p in distribution] + unseen
 
     def player_choice_log_probs(self, state: dict[str, Any], actions: list[tuple[str, str]]) -> np.ndarray:
         """log P(a typical player picks each action), from the ranker on the player's side."""
@@ -344,7 +379,7 @@ class Recommender:
         predicted_moves = [
             p["target"]
             for p in distribution
-            if p["action_type"] == "move" and p["probability"] >= OPPONENT_MOVE_FLOOR
+            if p["action_type"] == "move" and p["probability"] >= OPPONENT_MOVE_FLOOR and not p.get("unseen")
         ]
         opponent_movesets[opponent_active] = list(
             dict.fromkeys([*opponent_movesets.get(opponent_active, []), *predicted_moves])
@@ -409,7 +444,7 @@ class Recommender:
                     "ko_probability": round(item["ko_probability"], 4),
                     "fainted_probability": round(item["fainted_probability"], 4),
                     "worst_case": {
-                        "opponent_action": f"{worst['action_type']} {worst['target']}",
+                        "opponent_action": _describe(worst),
                         "probability": round(worst["probability"], 4),
                         "score": round(float(vector @ worst_response), 4),
                     },
@@ -418,7 +453,11 @@ class Recommender:
         recommendations.sort(key=lambda item: item["score"], reverse=True)
         for rank, item in enumerate(recommendations, start=1):
             item["rank"] = rank
-        top_opponent = sorted(distribution, key=lambda p: p["probability"], reverse=True)[:5]
+        shown = [p for p in distribution if not p.get("unseen")]
+        unseen_total = sum(p["probability"] for p in distribution if p.get("unseen"))
+        if unseen_total > 0:
+            shown.append({"action_type": "move", "target": "an unrevealed attack", "probability": unseen_total})
+        top_opponent = sorted(shown, key=lambda p: p["probability"], reverse=True)[:5]
         return {
             "recommended": recommendations[0] if recommendations else None,
             "recommendations": recommendations[:top_k] if top_k else recommendations,
@@ -431,6 +470,14 @@ class Recommender:
                 for p in top_opponent
             ],
         }
+
+
+def _describe(prediction: dict[str, Any]) -> str:
+    if prediction.get("unseen"):
+        entry = move_entry(prediction["target"])
+        kind = entry["type"] if entry else "unknown"
+        return f"move an unrevealed {kind}-type attack"
+    return f"{prediction['action_type']} {prediction['target']}"
 
 
 def _fainted(before: Side, after: Side) -> bool:

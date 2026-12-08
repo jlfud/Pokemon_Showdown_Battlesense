@@ -26,7 +26,15 @@ from pathlib import Path
 from typing import Any
 
 from src.models.predict_ranker import RankerPredictor
-from src.recommendation.engine import HISTORY_FIELDS, Recommender, player_actions, player_choice_view
+from src.recommendation.engine import (
+    HISTORY_FIELDS,
+    WEIGHTS_FILE,
+    Recommender,
+    ScoreWeights,
+    player_actions,
+    player_choice_view,
+)
+from src.recommendation.unseen_moves import load_if_present
 from src.recommendation.outcomes import Mon, damage_fraction
 
 
@@ -161,7 +169,13 @@ def evaluate(rows: list[dict[str, Any]], sample: int, seed: int, model_dir: Path
     picked = rng.sample(candidates, min(sample, len(candidates)))
 
     ranker = RankerPredictor(model_dir)
-    recommender = Recommender(predictor=ranker)
+    # The engine as served: fitted weights and the unseen-move model, if present.
+    weights_path = model_dir / WEIGHTS_FILE
+    recommender = Recommender(
+        predictor=ranker,
+        weights=ScoreWeights.load(weights_path) if weights_path.exists() else None,
+        unseen=load_if_present(model_dir),
+    )
     methods = ("engine", "random", "strongest_attack", "ranker_as_player")
     hits = {m: {"top1": 0, "top3": 0} for m in methods}
     by_type = {m: defaultdict(lambda: {"n": 0, "top1": 0}) for m in methods}

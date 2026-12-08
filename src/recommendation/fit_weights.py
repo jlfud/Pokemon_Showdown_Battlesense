@@ -34,6 +34,7 @@ from scipy.optimize import minimize
 
 from src.evaluation.evaluate_recommender import build_state, load_rows, movesets
 from src.models.predict_ranker import RankerPredictor
+from src.recommendation.unseen_moves import load_if_present
 from src.recommendation.engine import COMPONENTS, WEIGHTS_FILE, Recommender, ScoreWeights, player_actions
 
 FEATURES = (*COMPONENTS, "prior")
@@ -127,7 +128,7 @@ def main() -> None:
     fit_decisions = rng.sample(halves["fit"], min(args.fit_sample, len(halves["fit"])))
     check_decisions = rng.sample(halves["check"], min(args.check_sample, len(halves["check"])))
 
-    recommender = Recommender(predictor=RankerPredictor(args.model_dir))
+    recommender = Recommender(predictor=RankerPredictor(args.model_dir), unseen=load_if_present(args.model_dir))
     fit_data = featurize(recommender, fit_decisions)
     check_data = featurize(recommender, check_decisions)
     print(f"Simulated {len(fit_data)} + {len(check_data)} decisions in {time.perf_counter() - started:.0f}s")
