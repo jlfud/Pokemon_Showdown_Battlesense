@@ -107,6 +107,19 @@
     }
     const requestId = ++requestCounter;
     setStatus("Thinking…");
+    if (!chrome.runtime?.id) {
+      // The extension was reloaded or updated; this page still runs the old content script.
+      setStatus("BattleSense was reloaded. Refresh this page.", true);
+      return;
+    }
+    try {
+      sendRecommend(data, requestId);
+    } catch (error) {
+      setStatus(`${error.message || error}. Refresh this page.`, true);
+    }
+  });
+
+  function sendRecommend(data, requestId) {
     chrome.runtime.sendMessage({ type: "battlesense:recommend", state: data.state }, (response) => {
       if (requestId !== requestCounter) return; // a newer turn already started
       if (chrome.runtime.lastError || !response) {
@@ -117,5 +130,5 @@
         render(response.result, data.tier);
       }
     });
-  });
+  }
 })();
