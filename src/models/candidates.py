@@ -12,7 +12,7 @@ import math
 from collections import Counter, defaultdict
 from typing import Any, Iterable
 
-from src.data.game_data import best_effectiveness, effectiveness, move_info, species_types, to_id
+from src.data.game_data import base_stats, best_effectiveness, effectiveness, move_info, species_types, to_id
 
 
 SMOOTHING = 5.0
@@ -46,6 +46,18 @@ SHARED_FEATURES = [
     "species_switch_rate",
     "active_threatened",
     "active_offense",
+    # Battle history (earlier turns only); missing when a state has no history.
+    "active_turns_in",
+    "last_action_was_switch",
+    "opponent_last_action_was_switch",
+    "player_switch_rate_so_far",
+    "player_decisions_so_far",
+    # Danger on the field this turn, from the damage formula in src.recommendation.
+    "active_outspeeds",
+    "opponent_best_damage",
+    "active_in_ko_range",
+    "active_best_damage",
+    "active_can_ko",
 ]
 MOVE_FEATURES = [
     "move_is_last",
@@ -69,6 +81,8 @@ MOVE_FEATURES = [
     "move_pivot",
     "move_protect",
     "move_inflicts_status",
+    "move_damage",
+    "move_kos",
 ]
 SWITCH_FEATURES = [
     "switch_p_species",
@@ -78,6 +92,22 @@ SWITCH_FEATURES = [
     "switch_threatened",
     "switch_offense",
     "switch_rock_weakness",
+    # How often players switch to this Pokemon when it is available, against this
+    # opponent and from this active Pokemon (conditioned on switching).
+    "switch_rate_available_vs_opponent",
+    "switch_rate_available_from_species",
+    "switch_resisted_attack_types",
+    "switch_immune_to_an_attack",
+    "switch_threat_reduction",
+    "switch_offense_gain",
+    "switch_outspeeds_opponent",
+    "switch_bulk_vs_opponent",
+    # Position among this decision's switch options (0 = best), and how many there are.
+    "switch_rank_by_available_rate",
+    "switch_rank_by_threat",
+    "switch_option_count",
+    "switch_is_previous_active",
+    "switch_times_entered",
 ]
 FEATURE_NAMES = ["is_switch", *SHARED_FEATURES, *MOVE_FEATURES, *SWITCH_FEATURES]
 
@@ -97,6 +127,9 @@ class FrequencyTables:
         self.switch_species: defaultdict[str, Counter[str]] = defaultdict(Counter)
         self.switch_vs_opponent: defaultdict[str, Counter[str]] = defaultdict(Counter)
         self.action_species: defaultdict[str, Counter[str]] = defaultdict(Counter)
+        # At switch decisions: which Pokemon were on the bench, by opponent / by active species.
+        self.available_vs_opponent: defaultdict[str, Counter[str]] = defaultdict(Counter)
+        self.available_species: defaultdict[str, Counter[str]] = defaultdict(Counter)
         self._totals: dict[tuple[str, str], int] = {}
 
     _TABLES = (
@@ -105,6 +138,8 @@ class FrequencyTables:
         "switch_species",
         "switch_vs_opponent",
         "action_species",
+        "available_vs_opponent",
+        "available_species",
     )
 
     def add(self, row: dict[str, Any]) -> None:
@@ -122,6 +157,9 @@ class FrequencyTables:
             self.switch_global[target] += 1
             self.switch_species[species][target] += 1
             self.switch_vs_opponent[opponent][target] += 1
+            for option in row.get("available_switches", []):
+                self.available_vs_opponent[opponent][option] += 1
+                self.available_species[species][option] += 1
 
     def __sub__(self, other: "FrequencyTables") -> "FrequencyTables":
         """Counts in ``self`` but not ``other``; used for out-of-fold tables."""
@@ -164,7 +202,7 @@ class FrequencyTables:
         tables.switch_global = Counter(artifact["switch_global"])
         for name in cls._TABLES:
             table = getattr(tables, name)
-            for key, counts in artifact[name].items():
+            for key, counts in artifact.get(name, {}).items():
                 table[key] = Counter(counts)
         return tables
 
@@ -199,6 +237,30 @@ class FrequencyTables:
                 by_opponent[target], self._total("switch_vs_opponent", opponent), p_global
             ),
         )
+
+    def switch_rates_when_available(self, species: str, opponent: str, target: str) -> tuple[float, float]:
+        """P(switch to target | switching and target is on the bench), vs opponent and from species."""
+        prior = self._available_prior()
+        vs_opponent = _smoothed(
+            self.switch_vs_opponent.get(opponent, Counter())[target],
+            self.available_vs_opponent.get(opponent, Counter())[target],
+            prior,
+        )
+        from_species = _smoothed(
+            self.switch_species.get(species, Counter())[target],
+            self.available_species.get(species, Counter())[target],
+            prior,
+        )
+        return vs_opponent, from_species
+
+    def _available_prior(self) -> float:
+        cache_key = ("available_prior", "")
+        if cache_key not in self._totals:
+            available = sum(sum(c.values()) for c in self.available_vs_opponent.values())
+            switches = self._total("switch_global")
+            # Stored scaled so the cache keeps ints; average options per switch ~ available/switches.
+            self._totals[cache_key] = round(1e6 * switches / available) if available else 250_000
+        return self._totals[cache_key] / 1e6
 
     def switch_rate(self, species: str) -> float:
         counts = self.action_species.get(species, Counter())
@@ -270,12 +332,100 @@ def shared_features(row: dict[str, Any], tables: FrequencyTables) -> dict[str, A
         "species_switch_rate": tables.switch_rate(row["active_species"]),
         "active_threatened": best_effectiveness(opponent_attacks, active_types),
         "active_offense": best_effectiveness(active_attacks, opponent_types),
+        **_history_features(row),
+        **_danger_features(row),
     }
+    opponent_stats = base_stats(row["opponent_species"])
     return {
         "values": [values[name] for name in SHARED_FEATURES],
+        "field_mons": _field_mons(row),
         "active_types": active_types,
         "opponent_types": opponent_types,
         "opponent_attacks": opponent_attacks,
+        "active_threatened": values["active_threatened"],
+        "active_offense": values["active_offense"],
+        "opponent_speed": opponent_stats["spe"] if opponent_stats else None,
+        "opponent_physical": bool(opponent_stats) and opponent_stats["atk"] >= opponent_stats["spa"],
+    }
+
+
+def _field_mons(row: dict[str, Any]) -> tuple[Any, Any]:
+    """The two active Pokemon as simulator objects (HP, status and boosts included)."""
+    from src.recommendation.outcomes import Mon
+
+    def mon(prefix: str) -> Any:
+        return Mon(
+            species=row[f"{prefix}_species"],
+            hp=max(0.0, float(row[f"{prefix}_hp"])),
+            status=row.get(f"{prefix}_status", "none") or "none",
+            boosts={stat: int(row.get(f"{prefix}_{stat}_boost", 0)) for stat in ("atk", "def", "spa", "spd", "spe")},
+        )
+
+    return mon("active"), mon("opponent")
+
+
+def _best_damage(attacker: Any, defender: Any, revealed: list[str], weather: str) -> float:
+    """Best expected damage from revealed attacks, or a same-type stand-in when none are revealed."""
+    from src.recommendation.engine import stab_proxies
+    from src.recommendation.outcomes import damage_fraction
+
+    moves = [m for m in revealed if (move_info(m) or {}).get("category") not in (None, "Status")]
+    moves = moves or stab_proxies(attacker)
+    return max((damage_fraction(attacker, defender, m, weather) for m in moves), default=0.0)
+
+
+def _danger_features(row: dict[str, Any]) -> dict[str, float]:
+    from src.recommendation.outcomes import effective_stat
+
+    active, opponent = _field_mons(row)
+    weather = row.get("weather", "none")
+    mine, theirs = effective_stat(active, "spe"), effective_stat(opponent, "spe")
+    taken = _best_damage(opponent, active, row["opponent_revealed_moves"], weather)
+    dealt = _best_damage(active, opponent, row["active_revealed_moves"], weather)
+    return {
+        "active_outspeeds": 1.0 if mine > theirs else 0.5 if mine == theirs else 0.0,
+        "opponent_best_damage": taken,
+        "active_in_ko_range": float(taken >= active.hp > 0),
+        "active_best_damage": dealt,
+        "active_can_ko": float(dealt >= opponent.hp > 0),
+    }
+
+
+def _move_damage(row: dict[str, Any], move: str, context: dict[str, Any]) -> list[float]:
+    from src.recommendation.outcomes import damage_fraction
+
+    active, opponent = context["field_mons"]
+    damage = damage_fraction(active, opponent, move, row.get("weather", "none"))
+    return [damage, float(damage >= opponent.hp > 0)]
+
+
+# Prior for a player's switch rate before any decisions are seen (about 1 in 4).
+SWITCH_RATE_PRIOR = 0.25
+SWITCH_RATE_SMOOTHING = 4.0
+
+
+def _was_switch(action_type: Any) -> float:
+    if action_type in (None, "none"):
+        return MISSING
+    return float(action_type == "switch")
+
+
+def _history_features(row: dict[str, Any]) -> dict[str, float]:
+    """Features from earlier turns; missing when the row carries no history."""
+    actions = row.get("voluntary_actions")
+    switches = row.get("voluntary_switches")
+    if actions is None or switches is None:
+        rate = decisions = MISSING
+    else:
+        rate = (switches + SWITCH_RATE_SMOOTHING * SWITCH_RATE_PRIOR) / (actions + SWITCH_RATE_SMOOTHING)
+        decisions = float(actions)
+    turns_in = row.get("active_turns_in")
+    return {
+        "active_turns_in": MISSING if turns_in is None else float(turns_in),
+        "last_action_was_switch": _was_switch(row.get("last_action_type")),
+        "opponent_last_action_was_switch": _was_switch(row.get("opponent_last_action_type")),
+        "player_switch_rate_so_far": rate,
+        "player_decisions_so_far": decisions,
     }
 
 
@@ -289,7 +439,7 @@ def _move_features(
     is_last = float(move == row["active_last_move"])
     is_revealed = float(move in row["active_revealed_moves"])
     if info is None:
-        return [is_last, is_revealed, p_species, p_matchup, 0.0, *[MISSING] * 16]
+        return [is_last, is_revealed, p_species, p_matchup, 0.0, *[MISSING] * 18]
     eff = effectiveness(info["type"], context["opponent_types"])
     stab = 1.5 if info["type"] in context["active_types"] else 1.0
     hazard = HAZARD_FEATURES.get(to_id(move))
@@ -315,24 +465,58 @@ def _move_features(
         float(info["is_pivot"]),
         float(info["is_protect"]),
         float(info["inflicts_status"]),
+        *_move_damage(row, move, context),
     ]
+
+
+def _bulk(species: str, physical: bool) -> float:
+    stats = base_stats(species)
+    if not stats:
+        return MISSING
+    return stats["hp"] * (stats["def"] if physical else stats["spd"]) / 10_000
 
 
 def _switch_features(
     row: dict[str, Any], target: str, tables: FrequencyTables, context: dict[str, Any]
 ) -> list[float]:
+    """Per-target switch features, except the two ranks (filled in by candidate_features)."""
     p_species, p_vs_opponent = tables.switch_probabilities(
         row["active_species"], row["opponent_species"], target
     )
+    rate_vs_opponent, rate_from_species = tables.switch_rates_when_available(
+        row["active_species"], row["opponent_species"], target
+    )
     target_types = species_types(target)
+    threatened = best_effectiveness(context["opponent_attacks"], target_types)
+    offense = best_effectiveness(target_types, context["opponent_types"])
+    multipliers = [effectiveness(t, target_types) for t in context["opponent_attacks"]]
+    target_stats = base_stats(target)
+    opponent_speed = context["opponent_speed"]
+    if target_stats is None or opponent_speed is None:
+        outspeeds = MISSING
+    else:
+        outspeeds = 1.0 if target_stats["spe"] > opponent_speed else 0.5 if target_stats["spe"] == opponent_speed else 0.0
     return [
         p_species,
         p_vs_opponent,
         float(row["bench_hp"].get(target, 1.0)),
         float(row["bench_status"].get(target, "none") != "none"),
-        best_effectiveness(context["opponent_attacks"], target_types),
-        best_effectiveness(target_types, context["opponent_types"]),
+        threatened,
+        offense,
         effectiveness("ROCK", target_types) * row["own_stealth_rock"],
+        rate_vs_opponent,
+        rate_from_species,
+        float(sum(m < 1.0 for m in multipliers)),
+        float(any(m == 0.0 for m in multipliers)),
+        context["active_threatened"] - threatened,
+        offense - context["active_offense"],
+        outspeeds,
+        _bulk(target, context["opponent_physical"]),
+        0.0,  # rank by available rate, set below
+        0.0,  # rank by threat, set below
+        float(len(row["available_switches"])),
+        MISSING if "previous_active" not in row else float(row["previous_active"] == target),
+        MISSING if "times_entered" not in row else float(row["times_entered"].get(target, 0)),
     ]
 
 
@@ -343,11 +527,30 @@ def candidate_features(
     context = shared_features(row, tables)
     no_move = [MISSING] * len(MOVE_FEATURES)
     no_switch = [MISSING] * len(SWITCH_FEATURES)
+    switch_rows = {
+        target: _switch_features(row, target, tables, context)
+        for kind, target in actions
+        if kind == "switch"
+    }
+    _add_switch_ranks(switch_rows)
     vectors = []
     for kind, target in actions:
         if kind == "move":
             specific = [*_move_features(row, target, tables, context), *no_switch]
         else:
-            specific = [*no_move, *_switch_features(row, target, tables, context)]
+            specific = [*no_move, *switch_rows[target]]
         vectors.append([float(kind == "switch"), *context["values"], *specific])
     return vectors
+
+
+def _add_switch_ranks(switch_rows: dict[str, list[float]]) -> None:
+    """Fill in each switch option's rank among the decision's switch options."""
+    index = {name: i for i, name in enumerate(SWITCH_FEATURES)}
+    rate = index["switch_rate_available_vs_opponent"]
+    threat = index["switch_threatened"]
+    by_rate = sorted(switch_rows, key=lambda t: -switch_rows[t][rate])
+    by_threat = sorted(switch_rows, key=lambda t: switch_rows[t][threat])
+    for position, target in enumerate(by_rate):
+        switch_rows[target][index["switch_rank_by_available_rate"]] = float(position)
+    for position, target in enumerate(by_threat):
+        switch_rows[target][index["switch_rank_by_threat"]] = float(position)

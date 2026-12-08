@@ -80,6 +80,21 @@ class BattleState:
     nicknames: dict[str, dict[str, str]] = field(
         default_factory=lambda: {side: {} for side in SIDES}
     )
+    # Battle history, all from earlier turns.
+    turn: int = 0
+    active_since_turn: dict[str, int] = field(default_factory=lambda: {side: 0 for side in SIDES})
+    # Times each team-preview Pokemon has entered the field (any switch, drag or replacement).
+    times_entered: dict[str, dict[str, int]] = field(
+        default_factory=lambda: {side: {} for side in SIDES}
+    )
+    # The Pokemon most recently switched out by each side.
+    previous_active: dict[str, str] = field(default_factory=lambda: {side: "none" for side in SIDES})
+    # Each side's last deliberate action (one per turn, as labelled) and running counts.
+    last_action: dict[str, tuple[str, str]] = field(
+        default_factory=lambda: {side: ("none", "none") for side in SIDES}
+    )
+    voluntary_actions: dict[str, int] = field(default_factory=lambda: {side: 0 for side in SIDES})
+    voluntary_switches: dict[str, int] = field(default_factory=lambda: {side: 0 for side in SIDES})
 
 
 def _side_from_ident(value: str) -> str | None:
@@ -204,6 +219,18 @@ def _perspective_features(snapshot: BattleState, actor: str) -> dict[str, Any]:
         "available_switches": available_switches,
         "bench_hp": {species: hp for species, (hp, _status) in bench.items()},
         "bench_status": {species: status for species, (_hp, status) in bench.items()},
+        # History from earlier turns only.
+        "active_turns_in": max(0, snapshot.turn - snapshot.active_since_turn[actor]),
+        "last_action_type": snapshot.last_action[actor][0],
+        "last_action_target": snapshot.last_action[actor][1],
+        "opponent_last_action_type": snapshot.last_action[opponent][0],
+        "opponent_last_action_target": snapshot.last_action[opponent][1],
+        "previous_active": snapshot.previous_active[actor],
+        "times_entered": {
+            species: snapshot.times_entered[actor].get(species, 0) for species in available_switches
+        },
+        "voluntary_actions": snapshot.voluntary_actions[actor],
+        "voluntary_switches": snapshot.voluntary_switches[actor],
     }
     for stat in BOOST_STATS:
         features[f"active_{stat}_boost"] = own.boosts[stat]
@@ -241,6 +268,9 @@ def parse_battle(record: dict[str, Any]) -> list[dict[str, Any]]:
         }
         examples.append(example)
         acted.add(side)
+        state.last_action[side] = (action_type, target)
+        state.voluntary_actions[side] += 1
+        state.voluntary_switches[side] += action_type == "switch"
 
     for raw_line in log.splitlines():
         if not raw_line.startswith("|"):
@@ -279,6 +309,8 @@ def parse_battle(record: dict[str, Any]) -> list[dict[str, Any]]:
             except ValueError:
                 current_turn = None
             acted = set()
+            if current_turn is not None:
+                state.turn = current_turn
             turn_start = deepcopy(state) if current_turn is not None else None
         elif event in {"switch", "drag", "replace"} and len(parts) >= 4:
             side = _side_from_ident(parts[1])
@@ -300,9 +332,13 @@ def parse_battle(record: dict[str, Any]) -> list[dict[str, Any]]:
                 )
             outgoing = state.active[side]
             if event != "replace" and outgoing.species != "unknown":
-                state.bench[side][
-                    _canonical_team_species(outgoing.species, state.preview[side])
-                ] = (outgoing.hp, outgoing.status)
+                outgoing_species = _canonical_team_species(outgoing.species, state.preview[side])
+                state.bench[side][outgoing_species] = (outgoing.hp, outgoing.status)
+                state.previous_active[side] = outgoing_species
+            if event != "replace":
+                incoming = _canonical_team_species(species, state.preview[side])
+                state.times_entered[side][incoming] = state.times_entered[side].get(incoming, 0) + 1
+                state.active_since_turn[side] = current_turn or 0
             state.nicknames[side][_nickname_from_ident(parts[1])] = (
                 _canonical_team_species(species, state.preview[side])
             )

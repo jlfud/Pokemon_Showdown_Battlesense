@@ -106,7 +106,7 @@ def ranker_model(data_dir: Path, model_dir: Path) -> dict[str, Any]:
         data = build_matrix(
             data_dir / SPLIT_FILES[split], lambda row: predictor.tables, predictor.move_k, drop_uncovered=False
         )
-        margins = predictor.model.predict(data["x"], output_margin=True)
+        margins = predictor.model.predict(data["x"][:, predictor.columns], output_margin=True)
         probabilities = group_probabilities(margins, data["starts"], data["sizes"], predictor.temperature)
         results[split] = evaluate_ranker(probabilities, data)
     return results

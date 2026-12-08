@@ -1,0 +1,157 @@
+{
+  "experiment": "Feature ablations for the v2 ranker after adding switch-target features",
+  "data": "data/processed_50k_hist (50,000 unique battles, parser with history fields)",
+  "train": "fixed 10% of training battles (--train-fraction 0.1); frequency tables use all training battles",
+  "evaluated_on": "full validation split, 366,745 decisions; the test split was not used",
+  "note": "Same code for every run; variants differ only by --drop-features / --move-candidates. log_loss_covered is not comparable across different move-candidate counts.",
+  "runs": {
+    "reference_60_features": {
+      "description": "switch-target features, 10 move candidates, history and danger features dropped",
+      "combined": {
+        "top_1_accuracy": 0.4181,
+        "top_3_accuracy": 0.7241,
+        "log_loss_covered": 1.6954
+      },
+      "moves": {
+        "top_1_accuracy": 0.4781,
+        "top_3_accuracy": 0.7687,
+        "candidate_coverage": 0.9606
+      },
+      "switches": {
+        "top_1_accuracy": 0.2296,
+        "top_3_accuracy": 0.5839
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.5089,
+        "switch_decisions": 88581,
+        "target_decisions_with_2plus_options": 86214,
+        "top_prediction_is_a_switch": 0.401
+      },
+      "by_turn_top_1": {
+        "1-10": 0.3891,
+        "11-20": 0.4209,
+        "21-30": 0.4451,
+        "31+": 0.4514
+      },
+      "best_iteration": 1231,
+      "dropped_features": [
+        "active_turns_in",
+        "last_action_was_switch",
+        "opponent_last_action_was_switch",
+        "player_decisions_so_far",
+        "player_switch_rate_so_far",
+        "switch_is_previous_active",
+        "switch_times_entered"
+      ]
+    },
+    "move_candidates_15": {
+      "description": "as reference, 15 move candidates",
+      "combined": {
+        "top_1_accuracy": 0.4188,
+        "top_3_accuracy": 0.7252,
+        "log_loss_covered": 1.7524
+      },
+      "moves": {
+        "top_1_accuracy": 0.4785,
+        "top_3_accuracy": 0.7709,
+        "candidate_coverage": 0.9811
+      },
+      "switches": {
+        "top_1_accuracy": 0.2314,
+        "top_3_accuracy": 0.5815
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.507,
+        "switch_decisions": 88581,
+        "target_decisions_with_2plus_options": 86214,
+        "top_prediction_is_a_switch": 0.4062
+      },
+      "by_turn_top_1": {
+        "1-10": 0.3895,
+        "11-20": 0.4226,
+        "21-30": 0.4459,
+        "31+": 0.4513
+      },
+      "best_iteration": 1536,
+      "dropped_features": [
+        "active_turns_in",
+        "last_action_was_switch",
+        "opponent_last_action_was_switch",
+        "player_decisions_so_far",
+        "player_switch_rate_so_far",
+        "switch_is_previous_active",
+        "switch_times_entered"
+      ]
+    },
+    "plus_history": {
+      "description": "reference + 7 history features (danger features dropped)",
+      "combined": {
+        "top_1_accuracy": 0.4206,
+        "top_3_accuracy": 0.7273,
+        "log_loss_covered": 1.6854
+      },
+      "moves": {
+        "top_1_accuracy": 0.4779,
+        "top_3_accuracy": 0.7704,
+        "candidate_coverage": 0.9606
+      },
+      "switches": {
+        "top_1_accuracy": 0.2408,
+        "top_3_accuracy": 0.592
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.5143,
+        "switch_decisions": 88581,
+        "target_decisions_with_2plus_options": 86214,
+        "top_prediction_is_a_switch": 0.4179
+      },
+      "by_turn_top_1": {
+        "1-10": 0.3895,
+        "11-20": 0.4239,
+        "21-30": 0.4488,
+        "31+": 0.4568
+      },
+      "best_iteration": 1173,
+      "dropped_features": [
+        "active_best_damage",
+        "active_can_ko",
+        "active_in_ko_range",
+        "active_outspeeds",
+        "move_damage",
+        "move_kos",
+        "opponent_best_damage"
+      ]
+    },
+    "plus_history_and_danger_74_features": {
+      "description": "all 74 features",
+      "combined": {
+        "top_1_accuracy": 0.4257,
+        "top_3_accuracy": 0.7313,
+        "log_loss_covered": 1.6705
+      },
+      "moves": {
+        "top_1_accuracy": 0.4821,
+        "top_3_accuracy": 0.7733,
+        "candidate_coverage": 0.9606
+      },
+      "switches": {
+        "top_1_accuracy": 0.2483,
+        "top_3_accuracy": 0.5993
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.5156,
+        "switch_decisions": 88581,
+        "target_decisions_with_2plus_options": 86214,
+        "top_prediction_is_a_switch": 0.4308
+      },
+      "by_turn_top_1": {
+        "1-10": 0.3942,
+        "11-20": 0.4289,
+        "21-30": 0.4542,
+        "31+": 0.4626
+      },
+      "best_iteration": 1225,
+      "dropped_features": []
+    }
+  }
+}

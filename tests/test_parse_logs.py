@@ -255,3 +255,33 @@ class SplitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoryFieldTests(unittest.TestCase):
+    """History fields use earlier turns only."""
+
+    def setUp(self):
+        examples = parse_battle({"id": "gen8ou-test", "formatid": "gen8ou", "rating": 1425, "log": REPLAY})
+        self.rows = {(row["turn_number"], row["actor_side"]): row for row in examples}
+
+    def test_first_turn_has_no_history(self):
+        row = self.rows[(1, "p1")]
+        self.assertEqual(row["last_action_type"], "none")
+        self.assertEqual(row["opponent_last_action_type"], "none")
+        self.assertEqual(row["previous_active"], "none")
+        self.assertEqual(row["voluntary_actions"], 0)
+
+    def test_second_turn_sees_first_turn_actions_and_pivot(self):
+        row = self.rows[(2, "p1")]  # Heatran came in from Landorus's U-turn on turn 1
+        self.assertEqual((row["last_action_type"], row["last_action_target"]), ("move", "U-turn"))
+        self.assertEqual((row["opponent_last_action_type"], row["opponent_last_action_target"]), ("move", "Spikes"))
+        self.assertEqual(row["previous_active"], "Landorus-Therian")
+        self.assertEqual(row["active_turns_in"], 1)
+        self.assertEqual(row["times_entered"], {"Landorus-Therian": 1})
+        self.assertEqual((row["voluntary_actions"], row["voluntary_switches"]), (1, 0))
+
+    def test_switch_counts_after_a_voluntary_switch(self):
+        row = self.rows[(3, "p2")]  # p2 switched to Zapdos on turn 2, then Ferrothorn replaced it
+        self.assertEqual((row["last_action_type"], row["last_action_target"]), ("switch", "Zapdos"))
+        self.assertEqual((row["voluntary_actions"], row["voluntary_switches"]), (2, 1))
+        self.assertEqual(row["previous_active"], "Zapdos")

@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 from xgboost import XGBClassifier, XGBRanker
 
-from src.models.candidates import FrequencyTables, candidate_actions, candidate_features
+from src.models.candidates import FEATURE_NAMES, FrequencyTables, candidate_actions, candidate_features
 from src.models.train_ranker import group_probabilities
 
 
@@ -28,6 +28,15 @@ class RankerPredictor:
     def __init__(self, model_dir: Path = Path("models")):
         with (model_dir / "v2_ranker_metadata.json").open(encoding="utf-8") as handle:
             metadata = json.load(handle)
+        trained_on = metadata.get("feature_names") or FEATURE_NAMES
+        missing = [name for name in trained_on if name not in FEATURE_NAMES]
+        if missing or (len(trained_on) == len(FEATURE_NAMES) and trained_on != FEATURE_NAMES):
+            raise ValueError(
+                f"The ranker in {model_dir} was trained on features this code no longer builds "
+                f"({missing[:3] or 'different order'}); retrain it with `python -m src.models.train_ranker`."
+            )
+        # A model trained with --drop-features uses a subset of the columns.
+        self.columns = [FEATURE_NAMES.index(name) for name in trained_on]
         self.temperature = metadata["temperature"]
         self.move_k = metadata["move_candidates_per_species"]
         self.model = XGBClassifier() if metadata["objective"] == "binary" else XGBRanker()
@@ -41,6 +50,7 @@ class RankerPredictor:
         if not actions:
             return []
         features = np.asarray(candidate_features(state, actions, self.tables), dtype=np.float32)
+        features = features[:, self.columns]
         margins = self.model.predict(features, output_margin=True)
         (probabilities,) = group_probabilities(
             margins, np.array([0]), np.array([len(actions)]), self.temperature

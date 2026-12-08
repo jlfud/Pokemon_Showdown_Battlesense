@@ -1,0 +1,86 @@
+{
+  "experiment": "New switch-target features for the v2 ranker",
+  "data": "data/processed_50k (50,000 unique battles)",
+  "train": "490521 decisions from a fixed 30% of training battles (--train-fraction 0.3); frequency tables use all training battles",
+  "evaluated_on": "full validation split, 366745 decisions; the test split was not used",
+  "baseline_49_features": {
+    "combined": {
+      "top_1_accuracy": 0.4217,
+      "top_3_accuracy": 0.7231,
+      "log_loss_covered": 1.6871
+    },
+    "moves": {
+      "top_1_accuracy": 0.4975,
+      "top_3_accuracy": 0.778
+    },
+    "switches": {
+      "top_1_accuracy": 0.1836,
+      "top_3_accuracy": 0.5505
+    },
+    "switch_diagnostics": {
+      "right_target_among_switches": 0.4737,
+      "switch_decisions": 88581,
+      "target_decisions_with_2plus_options": 86214,
+      "top_prediction_is_a_switch": 0.3436
+    },
+    "by_turn_top_1": {
+      "1-10": 0.3905,
+      "11-20": 0.4251,
+      "21-30": 0.4491,
+      "31+": 0.4589
+    },
+    "best_iteration": 1999,
+    "top_features_by_gain": [
+      "move_is_revealed",
+      "move_p_matchup",
+      "move_hazard_already_set",
+      "move_is_last",
+      "move_status",
+      "move_hazard_removal",
+      "active_just_switched_in",
+      "move_recovery",
+      "switch_threatened",
+      "move_hazard"
+    ]
+  },
+  "with_switch_features_60": {
+    "combined": {
+      "top_1_accuracy": 0.4275,
+      "top_3_accuracy": 0.7322,
+      "log_loss_covered": 1.6655
+    },
+    "moves": {
+      "top_1_accuracy": 0.488,
+      "top_3_accuracy": 0.776
+    },
+    "switches": {
+      "top_1_accuracy": 0.2374,
+      "top_3_accuracy": 0.5945
+    },
+    "switch_diagnostics": {
+      "right_target_among_switches": 0.5161,
+      "switch_decisions": 88581,
+      "target_decisions_with_2plus_options": 86214,
+      "top_prediction_is_a_switch": 0.4092
+    },
+    "by_turn_top_1": {
+      "1-10": 0.3979,
+      "11-20": 0.4306,
+      "21-30": 0.4534,
+      "31+": 0.4628
+    },
+    "best_iteration": 1996,
+    "top_features_by_gain": [
+      "move_is_revealed",
+      "move_p_matchup",
+      "move_hazard_already_set",
+      "switch_rank_by_available_rate",
+      "move_hazard_removal",
+      "move_status",
+      "active_just_switched_in",
+      "switch_rate_available_vs_opponent",
+      "move_recovery",
+      "move_is_last"
+    ]
+  }
+}

@@ -67,18 +67,29 @@ def build_tables(train_path: Path) -> tuple[FrequencyTables, list[FrequencyTable
     return full, [full - tables for tables in per_fold]
 
 
+def in_fraction(battle_id: str, fraction: float) -> bool:
+    """Deterministic battle-level subsample; the same battles for every run."""
+    if fraction >= 1.0:
+        return True
+    digest = hashlib.sha256(f"subsample:{battle_id}".encode()).digest()
+    return int.from_bytes(digest[:8], "big") / 2**64 < fraction
+
+
 def build_matrix(
     path: Path,
     tables_for: Callable[[dict[str, Any]], FrequencyTables],
     move_k: int,
     drop_uncovered: bool,
+    fraction: float = 1.0,
 ) -> dict[str, Any]:
-    """Candidate feature rows for every decision in ``path``."""
+    """Candidate feature rows for every decision in ``path`` (or a battle-level fraction of them)."""
     blocks: list[np.ndarray] = []
     group_sizes: list[int] = []
     labels: list[int] = []
     decisions: list[dict[str, Any]] = []
     for row in _read_jsonl(path):
+        if not in_fraction(row["battle_id"], fraction):
+            continue
         tables = tables_for(row)
         actions = candidate_actions(row, tables, move_k)
         actual = (row["label_action_type"], row["label_target"])
@@ -141,8 +152,19 @@ def fit_temperature(margins: np.ndarray, data: dict[str, Any]) -> float:
 
 def evaluate(probabilities: list[np.ndarray], data: dict[str, Any]) -> dict[str, Any]:
     totals, top1, top3, covered = Counter(), Counter(), Counter(), Counter()
+    # Switch diagnostics: was a switch predicted at all, and given the true action
+    # is a switch, is the right Pokemon the most likely of the switch candidates?
+    switch_n = switch_predicted = switch_target_n = switch_target_hit = 0
     for p, label, decision in zip(probabilities, data["labels"], data["decisions"]):
         ranked = np.argsort(-p)
+        if decision["action_type"] == "switch":
+            switch_n += 1
+            switch_predicted += decision["actions"][ranked[0]][0] == "switch"
+            if label >= 0:
+                switches = [i for i, action in enumerate(decision["actions"]) if action[0] == "switch"]
+                if len(switches) > 1:
+                    switch_target_n += 1
+                    switch_target_hit += max(switches, key=lambda i: p[i]) == label
         for key in ("overall", decision["action_type"], decision["turn_bin"]):
             totals[key] += 1
             if label >= 0:
@@ -166,6 +188,14 @@ def evaluate(probabilities: list[np.ndarray], data: dict[str, Any]) -> dict[str,
         },
         "by_action_type": {action: summary(action) for action in ("move", "switch")},
         "by_turn": {group: summary(group) for group in TURN_BINS},
+        "switch_diagnostics": {
+            "switch_decisions": switch_n,
+            "top_prediction_is_a_switch": switch_predicted / switch_n if switch_n else 0.0,
+            "right_target_among_switches": (
+                switch_target_hit / switch_target_n if switch_target_n else 0.0
+            ),
+            "target_decisions_with_2plus_options": switch_target_n,
+        },
     }
 
 
@@ -199,17 +229,29 @@ def train(
     metrics_path: Path,
     objective: str,
     move_k: int,
+    train_fraction: float = 1.0,
+    drop_features: tuple[str, ...] = (),
 ) -> dict[str, Any]:
+    unknown = sorted(set(drop_features) - set(FEATURE_NAMES))
+    if unknown:
+        raise ValueError(f"Unknown features to drop: {unknown}")
+    # Columns the model is trained on; dropped features are removed for ablations.
+    kept = [i for i, name in enumerate(FEATURE_NAMES) if name not in drop_features]
+    kept_names = [FEATURE_NAMES[i] for i in kept]
     full_tables, oof_tables = build_tables(data_dir / "train.jsonl")
     train_data = build_matrix(
         data_dir / "train.jsonl",
         lambda row: oof_tables[fold_for_battle(row["battle_id"])],
         move_k,
         drop_uncovered=True,
+        fraction=train_fraction,
     )
     val_data = build_matrix(
         data_dir / "val.jsonl", lambda row: full_tables, move_k, drop_uncovered=False
     )
+    if len(kept) < len(FEATURE_NAMES):
+        train_data["x"] = train_data["x"][:, kept]
+        val_data["x"] = val_data["x"][:, kept]
 
     model = make_model(objective)
     fit_args: dict[str, Any] = {"verbose": False}
@@ -230,7 +272,7 @@ def train(
     )
     importance = model.get_booster().get_score(importance_type="gain")
     named_importance = {
-        FEATURE_NAMES[int(key[1:])]: value for key, value in importance.items()
+        kept_names[int(key[1:])]: value for key, value in importance.items()
     }
 
     metrics = {
@@ -239,6 +281,8 @@ def train(
         "test_set_evaluated": False,
         "objective": objective,
         "move_candidates_per_species": move_k,
+        "train_fraction": train_fraction,
+        "dropped_features": sorted(drop_features),
         "best_iteration": int(model.best_iteration),
         "temperature": temperature,
         "train_decisions": len(train_data["sizes"]),
@@ -260,7 +304,7 @@ def train(
         json.dump(full_tables.to_dict(), handle, separators=(",", ":"))
     with (model_dir / "v2_ranker_metadata.json").open("w", encoding="utf-8") as handle:
         json.dump(
-            {**metrics, "feature_names": FEATURE_NAMES}, handle, indent=2, sort_keys=True
+            {**metrics, "feature_names": kept_names}, handle, indent=2, sort_keys=True
         )
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     with metrics_path.open("w", encoding="utf-8") as handle:
@@ -277,9 +321,26 @@ def main() -> None:
     )
     parser.add_argument("--objective", choices=("ndcg", "pairwise", "binary"), default="binary")
     parser.add_argument("--move-candidates", type=int, default=DEFAULT_MOVE_CANDIDATES)
+    parser.add_argument(
+        "--train-fraction",
+        type=float,
+        default=1.0,
+        help="train on this fraction of training battles (frequency tables still use all of them)",
+    )
+    parser.add_argument(
+        "--drop-features",
+        default="",
+        help="comma-separated feature names to leave out (for ablation experiments)",
+    )
     args = parser.parse_args()
     metrics = train(
-        args.data_dir, args.model_dir, args.metrics, args.objective, args.move_candidates
+        args.data_dir,
+        args.model_dir,
+        args.metrics,
+        args.objective,
+        args.move_candidates,
+        args.train_fraction,
+        tuple(name for name in args.drop_features.split(",") if name),
     )
     print(json.dumps(metrics, indent=2, sort_keys=True))
 

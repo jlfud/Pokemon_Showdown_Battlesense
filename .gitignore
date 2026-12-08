@@ -5,6 +5,7 @@ venv/
 # Data files
 data/raw/*.jsonl
 data/processed/
+data/processed_50k*/
 
 # Trained artifacts (regenerate from data)
 models/*.json
