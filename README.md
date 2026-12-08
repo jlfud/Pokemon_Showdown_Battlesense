@@ -29,7 +29,7 @@ Pokemon Showdown tab ──► extension reads battle state ──► POST 127.0
 | Data | `src/download_data_v2.py`, `src/data/` | Downloads Gen 8 OU replays (ratings 1200–1800) from Hugging Face, turns each turn into one example per player, and splits by battle. |
 | Opponent model (v2 ranker) | `src/models/candidates.py`, `train_ranker.py`, `predict_ranker.py` | Lists candidate actions for the opponent and scores each with XGBoost, then normalizes to probabilities. |
 | Earlier models | `train_stage1.py`, `train_specific_baselines.py`, `train_logreg.py`, `train_rf.py` | Move-vs-switch classifiers and a two-stage model, kept as baselines. |
-| Recommender | `src/recommendation/` | Expected-value engine with a one-turn damage and outcome simulator. Its score weights, plus a "what would a typical player do" prior from the ranker, are fitted to real player choices (`fit_weights.py`). |
+| Recommender | `src/recommendation/` | Expected-value engine with a one-turn damage and outcome simulator. Its score weights, plus a "what would a typical player do" prior from the ranker, are fitted to real player choices (`fit_weights.py`). It also allows for an opponent move the ranker never considered, at a rate measured from real battles (`unseen_moves.py`). |
 | API | `src/api/server.py` | Standard-library HTTP server the extension calls. |
 | Extension | `extension/` | Reads the battle from the Showdown client and draws the panel. See [extension/README.md](extension/README.md). |
 | Evaluation | `src/evaluation/` | Validation and final test-set evaluation. |
@@ -51,11 +51,17 @@ Build them once, in this order:
 python -m src.download_data_v2 --target-count 10000   # data/raw/, about 100 MB (4,796 unique battles)
 python -m src.data.prepare_dataset                    # data/processed/ train/val/test splits
 python -m src.models.train_ranker                     # models/v2_ranker_* (needed by the server)
+python -m src.recommendation.unseen_moves             # models/unseen_moves.json, about 10 seconds
 python -m src.recommendation.fit_weights              # models/recommender_weights.json, about 2 minutes
 ```
 
 Without `recommender_weights.json` the server still runs, using the original
-hand-set weights and no player-choice prior.
+hand-set weights and no player-choice prior. Without `unseen_moves.json` the
+engine assumes the opponent only uses moves the ranker considered.
+
+Whenever the ranker is retrained, re-run the last two steps in order:
+`unseen_moves` measures how often opponents use moves outside the ranker's
+candidates, and the weights are fitted on engine output that includes it.
 
 `prepare_dataset` must be re-run whenever the parser changes; training on stale
 processed data fails with a `KeyError` for the missing column.
@@ -166,6 +172,9 @@ were not scored on the test split.
 - Your own team comes from Showdown exactly; the opponent's comes only from what
   has been revealed, so early-battle predictions rely on usage frequencies.
 
+Open issues and ideas, with the evidence for each, are in
+[docs/future-work.md](docs/future-work.md).
+
 ## Tests
 
 ```bash
@@ -187,6 +196,6 @@ src/
 extension/         Chrome extension (Manifest V3)
 examples/          sample battle states
 results/metrics/   saved evaluation results
-docs/              original design specification
+docs/              original design specification, future work
 tests/             Python and extension tests
 ```
