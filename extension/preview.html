@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BattleSense UI preview</title>
+    <link rel="stylesheet" href="overlay.css">
+    <style>
+      /* Preview-page controls only. The extension UI still comes from overlay.css. */
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #1d2330;
+        background:
+          radial-gradient(circle at 25% 20%, rgba(84, 112, 160, 0.18), transparent 32rem),
+          #eef2f7;
+      }
+      .preview-controls {
+        box-sizing: border-box;
+        width: min(620px, calc(100% - 32px));
+        margin: 32px;
+        padding: 20px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #c9d1de;
+        border-radius: 12px;
+        box-shadow: 0 8px 30px rgba(20, 30, 50, 0.1);
+      }
+      .preview-controls h1 { margin: 0 0 6px; font-size: 20px; }
+      .preview-controls p { margin: 0 0 16px; color: #4a5568; }
+      .preview-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+      .preview-buttons button {
+        padding: 7px 11px;
+        color: #263349;
+        background: #fff;
+        border: 1px solid #b9c3d2;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .preview-buttons button:hover { background: #f3f6fa; }
+      code { padding: 2px 5px; background: #edf1f6; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main class="preview-controls">
+      <h1>BattleSense UI preview</h1>
+      <p>Edit <code>overlay.css</code>, save, and refresh this page. These controls exercise the real <code>content.js</code> renderer using mock data.</p>
+      <div class="preview-buttons">
+        <button type="button" data-state="recommendations">Recommendations</button>
+        <button type="button" data-state="warning">Format warning</button>
+        <button type="button" data-state="loading">Loading</button>
+        <button type="button" data-state="error">Error</button>
+        <button type="button" data-state="idle">Idle</button>
+        <button type="button" data-state="collapse">Collapse / expand</button>
+      </div>
+    </main>
+
+    <script>
+      const mockResult = {
+        recommended: { action_type: "move", target: "Earthquake" },
+        recommendations: [
+          { action_type: "move", target: "Earthquake", expected_value: 1.84, ko_probability: 0.72, fainted_probability: 0.08 },
+          { action_type: "switch", target: "Rotom-Wash", expected_value: 1.21, ko_probability: 0, fainted_probability: 0.03 },
+          { action_type: "move", target: "Stone Edge", expected_value: 0.76, ko_probability: 0.38, fainted_probability: 0.17 },
+          { action_type: "move", target: "Stealth Rock", expected_value: 0.34, ko_probability: 0, fainted_probability: 0.11 },
+          { action_type: "switch", target: "Ferrothorn", expected_value: -0.15, ko_probability: 0, fainted_probability: 0.06 }
+        ],
+        opponent_predictions: [
+          { action_type: "move", target: "Hydro Pump", probability: 0.46 },
+          { action_type: "switch", target: "Landorus-Therian", probability: 0.24 },
+          { action_type: "move", target: "Volt Switch", probability: 0.17 },
+          { action_type: "move", target: "Will-O-Wisp", probability: 0.08 },
+          { action_type: "move", target: "Pain Split", probability: 0.05 }
+        ]
+      };
+
+      let previewResponse = "success";
+      window.chrome = {
+        runtime: {
+          id: "battlesense-preview",
+          lastError: null,
+          sendMessage(_message, callback) {
+            const response = previewResponse;
+            if (response === "loading") return;
+            window.setTimeout(() => {
+              if (response === "error") {
+                callback({ ok: false, error: "Preview API unavailable. This is an example error." });
+              } else {
+                callback({ ok: true, result: mockResult });
+              }
+            }, 180);
+          }
+        }
+      };
+    </script>
+    <script src="content.js"></script>
+    <script>
+      function sendState(state, tier = "gen8ou") {
+        window.postMessage({ type: "battlesense:state", state, tier }, "*");
+      }
+
+      document.querySelector(".preview-buttons").addEventListener("click", (event) => {
+        const state = event.target.dataset.state;
+        if (!state) return;
+        if (state === "collapse") {
+          document.querySelector("#battlesense-panel .bs-toggle").click();
+          return;
+        }
+        if (state === "idle") {
+          window.postMessage({ type: "battlesense:idle" }, "*");
+          return;
+        }
+        previewResponse = state === "loading" ? "loading" : state === "error" ? "error" : "success";
+        sendState({ preview: true }, state === "warning" ? "gen9ou" : "gen8ou");
+      });
+
+      sendState({ preview: true });
+    </script>
+  </body>
+</html>
