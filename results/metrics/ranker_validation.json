@@ -1,124 +1,133 @@
 {
-  "best_iteration": 1336,
+  "best_iteration": 3996,
   "by_action_type": {
     "move": {
-      "candidate_coverage": 0.9671853108177862,
-      "examples": 27122,
-      "top_1_accuracy": 0.4712779293562422,
-      "top_3_accuracy": 0.7728781063343412
+      "candidate_coverage": 0.960634733466588,
+      "examples": 278164,
+      "top_1_accuracy": 0.5004206151766584,
+      "top_3_accuracy": 0.786575545361729
     },
     "switch": {
-      "candidate_coverage": 0.9998974148543291,
-      "examples": 9748,
-      "top_1_accuracy": 0.19993844891259746,
-      "top_3_accuracy": 0.550677061961428
+      "candidate_coverage": 0.9999774217947416,
+      "examples": 88581,
+      "top_1_accuracy": 0.265000395118592,
+      "top_3_accuracy": 0.6240277260360574
     }
   },
   "by_turn": {
     "1-10": {
-      "candidate_coverage": 0.9698924731182795,
-      "examples": 13485,
-      "top_1_accuracy": 0.37063403781979976,
-      "top_3_accuracy": 0.6813496477567668
+      "candidate_coverage": 0.9644019320287761,
+      "examples": 137058,
+      "top_1_accuracy": 0.41380291555399906,
+      "top_3_accuracy": 0.7117278816267566
     },
     "11-20": {
-      "candidate_coverage": 0.9749862056281038,
-      "examples": 10874,
-      "top_1_accuracy": 0.39838146036417144,
-      "top_3_accuracy": 0.7109619275335664
+      "candidate_coverage": 0.9674468458645574,
+      "examples": 108223,
+      "top_1_accuracy": 0.44466518207774686,
+      "top_3_accuracy": 0.7447400275357364
     },
     "21-30": {
-      "candidate_coverage": 0.9790154622909435,
-      "examples": 6338,
-      "top_1_accuracy": 0.42631745029977913,
-      "top_3_accuracy": 0.734143262858946
+      "candidate_coverage": 0.9743770870793732,
+      "examples": 62288,
+      "top_1_accuracy": 0.47034741844335987,
+      "top_3_accuracy": 0.7747559722578988
     },
     "31+": {
-      "candidate_coverage": 0.9870403369512393,
-      "examples": 6173,
-      "top_1_accuracy": 0.4372266321075652,
-      "top_3_accuracy": 0.7707759598250445
+      "candidate_coverage": 0.9838785994322022,
+      "examples": 59176,
+      "top_1_accuracy": 0.48225632012978237,
+      "top_3_accuracy": 0.8055630661078815
     }
   },
   "combined": {
-    "candidate_coverage": 0.9758340113913752,
-    "examples": 36870,
-    "log_loss_covered": 1.7419391333438803,
-    "top_1_accuracy": 0.3995389205315975,
-    "top_3_accuracy": 0.714130729590453
+    "candidate_coverage": 0.9701372888519271,
+    "examples": 366745,
+    "log_loss_covered": 1.6132786757499593,
+    "top_1_accuracy": 0.44355887605829664,
+    "top_3_accuracy": 0.747314891818566
   },
-  "dataset": "data/processed/val.jsonl",
+  "dataset": "data/processed_50k_hist/val.jsonl",
+  "dropped_features": [],
+  "max_trees": 4000,
   "move_candidates_per_species": 10,
   "notes": [
     "Temperature and early stopping use the validation split; the test split remains untouched.",
     "log_loss_covered excludes decisions whose actual action is not a candidate."
   ],
   "objective": "binary",
+  "switch_diagnostics": {
+    "right_target_among_switches": 0.5276405224209525,
+    "switch_decisions": 88581,
+    "target_decisions_with_2plus_options": 86214,
+    "top_prediction_is_a_switch": 0.4520269583770786
+  },
   "temperature": 1.1659144011798324,
   "test_set_evaluated": false,
   "top_features_by_gain": [
     [
       "move_is_revealed",
-      176.8733673095703
+      455.4307861328125
     ],
     [
       "move_p_matchup",
-      74.91986083984375
-    ],
-    [
-      "move_hazard_removal",
-      46.181243896484375
+      261.1014709472656
     ],
     [
       "move_hazard_already_set",
-      45.441192626953125
+      156.23123168945312
     ],
     [
       "move_is_last",
-      40.11726379394531
-    ],
-    [
-      "active_just_switched_in",
-      35.089439392089844
-    ],
-    [
-      "switch_threatened",
-      33.71086120605469
-    ],
-    [
-      "move_recovery",
-      31.452287673950195
+      103.43635559082031
     ],
     [
       "move_status",
-      29.089336395263672
+      101.51399993896484
     ],
     [
-      "move_hazard",
-      28.53154754638672
+      "switch_rank_by_available_rate",
+      97.94547271728516
     ],
     [
-      "move_pivot",
-      21.650861740112305
+      "move_hazard_removal",
+      91.82898712158203
+    ],
+    [
+      "switch_rate_available_vs_opponent",
+      71.20757293701172
+    ],
+    [
+      "move_recovery",
+      70.59577941894531
+    ],
+    [
+      "active_just_switched_in",
+      58.03384780883789
+    ],
+    [
+      "move_kos",
+      54.86631393432617
     ],
     [
       "active_revealed_move_count",
-      21.262514114379883
+      52.759368896484375
     ],
     [
-      "switch_p_vs_opponent",
-      19.913040161132812
+      "move_hazard",
+      52.42403793334961
     ],
     [
       "move_protect",
-      19.695987701416016
+      48.70680236816406
     ],
     [
-      "move_effectiveness",
-      19.445018768310547
+      "move_setup",
+      47.96334457397461
     ]
   ],
-  "train_candidate_rows": 2155897,
-  "train_decisions": 162437,
-  "trained_at": "2026-12-07T22:21:31.528403+00:00"
+  "train_candidate_rows": 13082973,
+  "train_decisions": 979634,
+  "train_fraction": 0.6,
+  "trained_at": "2026-12-16T22:11:34.665789+00:00"
 }

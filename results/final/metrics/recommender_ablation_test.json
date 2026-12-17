@@ -1,0 +1,958 @@
+{
+  "evaluated_at": "2026-12-17T01:18:24.813562+00:00",
+  "data": "/private/tmp/claude-501/s/533718572646/scratchpad/newtest/test.jsonl",
+  "seed": 7,
+  "eligible_decisions": 320914,
+  "fitted_engine_weights_from": "results/metrics/recommender_weights_fit.json",
+  "notes": [
+    "Same sampled decisions as evaluate_recommender with this data, sample size and seed.",
+    "Intervals resample whole battles (2,000 draws); McNemar treats decisions as independent.",
+    "Agreement with real players is a proxy for good play, not a measure of it."
+  ],
+  "overall": {
+    "decisions": 4000,
+    "battles": 2833,
+    "top1": {
+      "methods": {
+        "deployed": {
+          "rate": 0.5603,
+          "ci95_battle_bootstrap": [
+            0.5456,
+            0.5761
+          ]
+        },
+        "fitted_engine": {
+          "rate": 0.4562,
+          "ci95_battle_bootstrap": [
+            0.441,
+            0.4712
+          ]
+        },
+        "hand_set": {
+          "rate": 0.4288,
+          "ci95_battle_bootstrap": [
+            0.4143,
+            0.4434
+          ]
+        },
+        "prior_only": {
+          "rate": 0.5575,
+          "ci95_battle_bootstrap": [
+            0.5426,
+            0.5725
+          ]
+        },
+        "random": {
+          "rate": 0.1755,
+          "ci95_battle_bootstrap": [
+            0.1643,
+            0.1872
+          ]
+        },
+        "strongest_attack": {
+          "rate": 0.4402,
+          "ci95_battle_bootstrap": [
+            0.425,
+            0.456
+          ]
+        },
+        "ranker_as_player": {
+          "rate": 0.5575,
+          "ci95_battle_bootstrap": [
+            0.5426,
+            0.5725
+          ]
+        }
+      },
+      "pairs": {
+        "deployed - prior_only": {
+          "difference": 0.0028,
+          "ci95_battle_bootstrap": [
+            -0.0033,
+            0.009
+          ],
+          "only_first_matched": 81,
+          "only_second_matched": 70,
+          "mcnemar_exact_p": 0.4158554937643098
+        },
+        "deployed - fitted_engine": {
+          "difference": 0.104,
+          "ci95_battle_bootstrap": [
+            0.0879,
+            0.1207
+          ],
+          "only_first_matched": 751,
+          "only_second_matched": 335,
+          "mcnemar_exact_p": 2.9600180926920666e-37
+        },
+        "deployed - ranker_as_player": {
+          "difference": 0.0028,
+          "ci95_battle_bootstrap": [
+            -0.0033,
+            0.009
+          ],
+          "only_first_matched": 81,
+          "only_second_matched": 70,
+          "mcnemar_exact_p": 0.4158554937643098
+        },
+        "fitted_engine - hand_set": {
+          "difference": 0.0275,
+          "ci95_battle_bootstrap": [
+            0.0171,
+            0.0379
+          ],
+          "only_first_matched": 274,
+          "only_second_matched": 164,
+          "mcnemar_exact_p": 1.652462560895854e-07
+        },
+        "fitted_engine - strongest_attack": {
+          "difference": 0.016,
+          "ci95_battle_bootstrap": [
+            0.0005,
+            0.0316
+          ],
+          "only_first_matched": 533,
+          "only_second_matched": 469,
+          "mcnemar_exact_p": 0.046509881145236735
+        },
+        "hand_set - strongest_attack": {
+          "difference": -0.0115,
+          "ci95_battle_bootstrap": [
+            -0.0266,
+            0.003
+          ],
+          "only_first_matched": 463,
+          "only_second_matched": 509,
+          "mcnemar_exact_p": 0.14887694598237594
+        },
+        "hand_set - random": {
+          "difference": 0.2533,
+          "ci95_battle_bootstrap": [
+            0.235,
+            0.2716
+          ],
+          "only_first_matched": 1382,
+          "only_second_matched": 369,
+          "mcnemar_exact_p": 1.905350427478191e-137
+        },
+        "fitted_engine - random": {
+          "difference": 0.2807,
+          "ci95_battle_bootstrap": [
+            0.2621,
+            0.2993
+          ],
+          "only_first_matched": 1461,
+          "only_second_matched": 338,
+          "mcnemar_exact_p": 5.21062159662852e-166
+        },
+        "hand_set - ranker_as_player": {
+          "difference": -0.1287,
+          "ci95_battle_bootstrap": [
+            -0.1457,
+            -0.1129
+          ],
+          "only_first_matched": 357,
+          "only_second_matched": 872,
+          "mcnemar_exact_p": 3.8728981647351737e-50
+        },
+        "strongest_attack - random": {
+          "difference": 0.2647,
+          "ci95_battle_bootstrap": [
+            0.2461,
+            0.283
+          ],
+          "only_first_matched": 1402,
+          "only_second_matched": 343,
+          "mcnemar_exact_p": 1.2370309456062253e-151
+        }
+      }
+    },
+    "top3": {
+      "methods": {
+        "deployed": {
+          "rate": 0.8958,
+          "ci95_battle_bootstrap": [
+            0.8857,
+            0.906
+          ]
+        },
+        "fitted_engine": {
+          "rate": 0.7905,
+          "ci95_battle_bootstrap": [
+            0.7782,
+            0.803
+          ]
+        },
+        "hand_set": {
+          "rate": 0.7695,
+          "ci95_battle_bootstrap": [
+            0.7568,
+            0.7826
+          ]
+        },
+        "prior_only": {
+          "rate": 0.894,
+          "ci95_battle_bootstrap": [
+            0.8843,
+            0.9042
+          ]
+        },
+        "random": {
+          "rate": 0.5072,
+          "ci95_battle_bootstrap": [
+            0.4911,
+            0.5231
+          ]
+        },
+        "strongest_attack": {
+          "rate": 0.779,
+          "ci95_battle_bootstrap": [
+            0.7661,
+            0.7923
+          ]
+        },
+        "ranker_as_player": {
+          "rate": 0.894,
+          "ci95_battle_bootstrap": [
+            0.8843,
+            0.9042
+          ]
+        }
+      },
+      "pairs": {
+        "deployed - prior_only": {
+          "difference": 0.0018,
+          "ci95_battle_bootstrap": [
+            -0.0022,
+            0.0057
+          ],
+          "only_first_matched": 34,
+          "only_second_matched": 27,
+          "mcnemar_exact_p": 0.4426260049464714
+        },
+        "deployed - fitted_engine": {
+          "difference": 0.1053,
+          "ci95_battle_bootstrap": [
+            0.0917,
+            0.1182
+          ],
+          "only_first_matched": 572,
+          "only_second_matched": 151,
+          "mcnemar_exact_p": 1.7852811028570157e-58
+        },
+        "deployed - ranker_as_player": {
+          "difference": 0.0018,
+          "ci95_battle_bootstrap": [
+            -0.0022,
+            0.0057
+          ],
+          "only_first_matched": 34,
+          "only_second_matched": 27,
+          "mcnemar_exact_p": 0.4426260049464714
+        },
+        "fitted_engine - hand_set": {
+          "difference": 0.021,
+          "ci95_battle_bootstrap": [
+            0.0133,
+            0.0289
+          ],
+          "only_first_matched": 182,
+          "only_second_matched": 98,
+          "mcnemar_exact_p": 5.847044233891855e-07
+        },
+        "fitted_engine - strongest_attack": {
+          "difference": 0.0115,
+          "ci95_battle_bootstrap": [
+            -0.003,
+            0.0261
+          ],
+          "only_first_matched": 449,
+          "only_second_matched": 403,
+          "mcnemar_exact_p": 0.12310222068614507
+        },
+        "hand_set - strongest_attack": {
+          "difference": -0.0095,
+          "ci95_battle_bootstrap": [
+            -0.0247,
+            0.0057
+          ],
+          "only_first_matched": 465,
+          "only_second_matched": 503,
+          "mcnemar_exact_p": 0.23433448224735134
+        },
+        "hand_set - random": {
+          "difference": 0.2622,
+          "ci95_battle_bootstrap": [
+            0.2423,
+            0.2827
+          ],
+          "only_first_matched": 1466,
+          "only_second_matched": 417,
+          "mcnemar_exact_p": 2.2166860976027703e-136
+        },
+        "fitted_engine - random": {
+          "difference": 0.2833,
+          "ci95_battle_bootstrap": [
+            0.2644,
+            0.3029
+          ],
+          "only_first_matched": 1493,
+          "only_second_matched": 360,
+          "mcnemar_exact_p": 1.6389114463258942e-163
+        },
+        "hand_set - ranker_as_player": {
+          "difference": -0.1245,
+          "ci95_battle_bootstrap": [
+            -0.1384,
+            -0.1108
+          ],
+          "only_first_matched": 166,
+          "only_second_matched": 664,
+          "mcnemar_exact_p": 3.0679464587233875e-71
+        },
+        "strongest_attack - random": {
+          "difference": 0.2718,
+          "ci95_battle_bootstrap": [
+            0.2522,
+            0.2919
+          ],
+          "only_first_matched": 1477,
+          "only_second_matched": 390,
+          "mcnemar_exact_p": 2.010521189137844e-148
+        }
+      }
+    }
+  },
+  "by_actual_action_type": {
+    "move": {
+      "decisions": 3077,
+      "battles": 2355,
+      "top1": {
+        "methods": {
+          "deployed": {
+            "rate": 0.6487,
+            "ci95_battle_bootstrap": [
+              0.6322,
+              0.6656
+            ]
+          },
+          "fitted_engine": {
+            "rate": 0.547,
+            "ci95_battle_bootstrap": [
+              0.5292,
+              0.5645
+            ]
+          },
+          "hand_set": {
+            "rate": 0.4989,
+            "ci95_battle_bootstrap": [
+              0.4816,
+              0.5157
+            ]
+          },
+          "prior_only": {
+            "rate": 0.6445,
+            "ci95_battle_bootstrap": [
+              0.6275,
+              0.6616
+            ]
+          },
+          "random": {
+            "rate": 0.1778,
+            "ci95_battle_bootstrap": [
+              0.1638,
+              0.1918
+            ]
+          },
+          "strongest_attack": {
+            "rate": 0.5691,
+            "ci95_battle_bootstrap": [
+              0.5528,
+              0.5865
+            ]
+          },
+          "ranker_as_player": {
+            "rate": 0.6445,
+            "ci95_battle_bootstrap": [
+              0.6275,
+              0.6616
+            ]
+          }
+        },
+        "pairs": {
+          "deployed - prior_only": {
+            "difference": 0.0042,
+            "ci95_battle_bootstrap": [
+              -0.0032,
+              0.0111
+            ],
+            "only_first_matched": 68,
+            "only_second_matched": 55,
+            "mcnemar_exact_p": 0.27919855497607954
+          },
+          "deployed - fitted_engine": {
+            "difference": 0.1017,
+            "ci95_battle_bootstrap": [
+              0.0843,
+              0.1202
+            ],
+            "only_first_matched": 590,
+            "only_second_matched": 277,
+            "mcnemar_exact_p": 8.649869402139753e-27
+          },
+          "deployed - ranker_as_player": {
+            "difference": 0.0042,
+            "ci95_battle_bootstrap": [
+              -0.0032,
+              0.0111
+            ],
+            "only_first_matched": 68,
+            "only_second_matched": 55,
+            "mcnemar_exact_p": 0.27919855497607954
+          },
+          "fitted_engine - hand_set": {
+            "difference": 0.0481,
+            "ci95_battle_bootstrap": [
+              0.0363,
+              0.0601
+            ],
+            "only_first_matched": 244,
+            "only_second_matched": 96,
+            "mcnemar_exact_p": 5.337998394525347e-16
+          },
+          "fitted_engine - strongest_attack": {
+            "difference": -0.0221,
+            "ci95_battle_bootstrap": [
+              -0.0407,
+              -0.0036
+            ],
+            "only_first_matched": 396,
+            "only_second_matched": 464,
+            "mcnemar_exact_p": 0.022276671057086726
+          },
+          "hand_set - strongest_attack": {
+            "difference": -0.0702,
+            "ci95_battle_bootstrap": [
+              -0.0887,
+              -0.0533
+            ],
+            "only_first_matched": 284,
+            "only_second_matched": 500,
+            "mcnemar_exact_p": 1.099289977053869e-14
+          },
+          "hand_set - random": {
+            "difference": 0.3211,
+            "ci95_battle_bootstrap": [
+              0.2993,
+              0.343
+            ],
+            "only_first_matched": 1233,
+            "only_second_matched": 245,
+            "mcnemar_exact_p": 1.5698747528755138e-158
+          },
+          "fitted_engine - random": {
+            "difference": 0.3692,
+            "ci95_battle_bootstrap": [
+              0.3472,
+              0.3919
+            ],
+            "only_first_matched": 1348,
+            "only_second_matched": 212,
+            "mcnemar_exact_p": 3.2128280302433553e-202
+          },
+          "hand_set - ranker_as_player": {
+            "difference": -0.1456,
+            "ci95_battle_bootstrap": [
+              -0.1647,
+              -0.1277
+            ],
+            "only_first_matched": 270,
+            "only_second_matched": 718,
+            "mcnemar_exact_p": 1.5695607721038585e-47
+          },
+          "strongest_attack - random": {
+            "difference": 0.3913,
+            "ci95_battle_bootstrap": [
+              0.3701,
+              0.4132
+            ],
+            "only_first_matched": 1399,
+            "only_second_matched": 195,
+            "mcnemar_exact_p": 1.6556806245828546e-224
+          }
+        }
+      },
+      "top3": {
+        "methods": {
+          "deployed": {
+            "rate": 0.9545,
+            "ci95_battle_bootstrap": [
+              0.947,
+              0.9617
+            ]
+          },
+          "fitted_engine": {
+            "rate": 0.8677,
+            "ci95_battle_bootstrap": [
+              0.8556,
+              0.8798
+            ]
+          },
+          "hand_set": {
+            "rate": 0.831,
+            "ci95_battle_bootstrap": [
+              0.8176,
+              0.8443
+            ]
+          },
+          "prior_only": {
+            "rate": 0.9493,
+            "ci95_battle_bootstrap": [
+              0.9412,
+              0.957
+            ]
+          },
+          "random": {
+            "rate": 0.5106,
+            "ci95_battle_bootstrap": [
+              0.4927,
+              0.5281
+            ]
+          },
+          "strongest_attack": {
+            "rate": 0.9506,
+            "ci95_battle_bootstrap": [
+              0.9422,
+              0.9579
+            ]
+          },
+          "ranker_as_player": {
+            "rate": 0.9493,
+            "ci95_battle_bootstrap": [
+              0.9412,
+              0.957
+            ]
+          }
+        },
+        "pairs": {
+          "deployed - prior_only": {
+            "difference": 0.0052,
+            "ci95_battle_bootstrap": [
+              0.0016,
+              0.0091
+            ],
+            "only_first_matched": 25,
+            "only_second_matched": 9,
+            "mcnemar_exact_p": 0.00904118549078703
+          },
+          "deployed - fitted_engine": {
+            "difference": 0.0868,
+            "ci95_battle_bootstrap": [
+              0.0739,
+              0.1006
+            ],
+            "only_first_matched": 349,
+            "only_second_matched": 82,
+            "mcnemar_exact_p": 2.7713728675598016e-40
+          },
+          "deployed - ranker_as_player": {
+            "difference": 0.0052,
+            "ci95_battle_bootstrap": [
+              0.0016,
+              0.0091
+            ],
+            "only_first_matched": 25,
+            "only_second_matched": 9,
+            "mcnemar_exact_p": 0.00904118549078703
+          },
+          "fitted_engine - hand_set": {
+            "difference": 0.0367,
+            "ci95_battle_bootstrap": [
+              0.0287,
+              0.0453
+            ],
+            "only_first_matched": 137,
+            "only_second_matched": 24,
+            "mcnemar_exact_p": 2.0172241708363742e-20
+          },
+          "fitted_engine - strongest_attack": {
+            "difference": -0.0829,
+            "ci95_battle_bootstrap": [
+              -0.0966,
+              -0.0696
+            ],
+            "only_first_matched": 91,
+            "only_second_matched": 346,
+            "mcnemar_exact_p": 4.479484042818739e-36
+          },
+          "hand_set - strongest_attack": {
+            "difference": -0.1196,
+            "ci95_battle_bootstrap": [
+              -0.1339,
+              -0.106
+            ],
+            "only_first_matched": 83,
+            "only_second_matched": 451,
+            "mcnemar_exact_p": 3.208844094557183e-62
+          },
+          "hand_set - random": {
+            "difference": 0.3204,
+            "ci95_battle_bootstrap": [
+              0.2996,
+              0.3419
+            ],
+            "only_first_matched": 1217,
+            "only_second_matched": 231,
+            "mcnemar_exact_p": 9.064891034557766e-162
+          },
+          "fitted_engine - random": {
+            "difference": 0.3572,
+            "ci95_battle_bootstrap": [
+              0.3367,
+              0.3774
+            ],
+            "only_first_matched": 1267,
+            "only_second_matched": 168,
+            "mcnemar_exact_p": 8.170839568955577e-209
+          },
+          "hand_set - ranker_as_player": {
+            "difference": -0.1183,
+            "ci95_battle_bootstrap": [
+              -0.133,
+              -0.1037
+            ],
+            "only_first_matched": 83,
+            "only_second_matched": 447,
+            "mcnemar_exact_p": 2.612000494813392e-61
+          },
+          "strongest_attack - random": {
+            "difference": 0.44,
+            "ci95_battle_bootstrap": [
+              0.4215,
+              0.4586
+            ],
+            "only_first_matched": 1412,
+            "only_second_matched": 58,
+            "mcnemar_exact_p": 0.0
+          }
+        }
+      }
+    },
+    "switch": {
+      "decisions": 923,
+      "battles": 841,
+      "top1": {
+        "methods": {
+          "deployed": {
+            "rate": 0.2654,
+            "ci95_battle_bootstrap": [
+              0.2361,
+              0.2929
+            ]
+          },
+          "fitted_engine": {
+            "rate": 0.1538,
+            "ci95_battle_bootstrap": [
+              0.1317,
+              0.1781
+            ]
+          },
+          "hand_set": {
+            "rate": 0.195,
+            "ci95_battle_bootstrap": [
+              0.1705,
+              0.2206
+            ]
+          },
+          "prior_only": {
+            "rate": 0.2676,
+            "ci95_battle_bootstrap": [
+              0.24,
+              0.2946
+            ]
+          },
+          "random": {
+            "rate": 0.1679,
+            "ci95_battle_bootstrap": [
+              0.1446,
+              0.192
+            ]
+          },
+          "strongest_attack": {
+            "rate": 0.0108,
+            "ci95_battle_bootstrap": [
+              0.0053,
+              0.0181
+            ]
+          },
+          "ranker_as_player": {
+            "rate": 0.2676,
+            "ci95_battle_bootstrap": [
+              0.24,
+              0.2946
+            ]
+          }
+        },
+        "pairs": {
+          "deployed - prior_only": {
+            "difference": -0.0022,
+            "ci95_battle_bootstrap": [
+              -0.0139,
+              0.0087
+            ],
+            "only_first_matched": 13,
+            "only_second_matched": 15,
+            "mcnemar_exact_p": 0.8505540192127228
+          },
+          "deployed - fitted_engine": {
+            "difference": 0.1116,
+            "ci95_battle_bootstrap": [
+              0.0809,
+              0.1405
+            ],
+            "only_first_matched": 161,
+            "only_second_matched": 58,
+            "mcnemar_exact_p": 2.1366774989556444e-12
+          },
+          "deployed - ranker_as_player": {
+            "difference": -0.0022,
+            "ci95_battle_bootstrap": [
+              -0.0139,
+              0.0087
+            ],
+            "only_first_matched": 13,
+            "only_second_matched": 15,
+            "mcnemar_exact_p": 0.8505540192127228
+          },
+          "fitted_engine - hand_set": {
+            "difference": -0.0412,
+            "ci95_battle_bootstrap": [
+              -0.062,
+              -0.0201
+            ],
+            "only_first_matched": 30,
+            "only_second_matched": 68,
+            "mcnemar_exact_p": 0.00015615831700632914
+          },
+          "fitted_engine - strongest_attack": {
+            "difference": 0.143,
+            "ci95_battle_bootstrap": [
+              0.1201,
+              0.1681
+            ],
+            "only_first_matched": 137,
+            "only_second_matched": 5,
+            "mcnemar_exact_p": 1.6673314648897893e-34
+          },
+          "hand_set - strongest_attack": {
+            "difference": 0.1842,
+            "ci95_battle_bootstrap": [
+              0.1584,
+              0.2109
+            ],
+            "only_first_matched": 179,
+            "only_second_matched": 9,
+            "mcnemar_exact_p": 3.570606180072039e-42
+          },
+          "hand_set - random": {
+            "difference": 0.0271,
+            "ci95_battle_bootstrap": [
+              -0.0086,
+              0.0613
+            ],
+            "only_first_matched": 149,
+            "only_second_matched": 124,
+            "mcnemar_exact_p": 0.14621329780629608
+          },
+          "fitted_engine - random": {
+            "difference": -0.0141,
+            "ci95_battle_bootstrap": [
+              -0.048,
+              0.0181
+            ],
+            "only_first_matched": 113,
+            "only_second_matched": 126,
+            "mcnemar_exact_p": 0.4376862439080303
+          },
+          "hand_set - ranker_as_player": {
+            "difference": -0.0726,
+            "ci95_battle_bootstrap": [
+              -0.1044,
+              -0.0399
+            ],
+            "only_first_matched": 87,
+            "only_second_matched": 154,
+            "mcnemar_exact_p": 1.892234756936659e-05
+          },
+          "strongest_attack - random": {
+            "difference": -0.1571,
+            "ci95_battle_bootstrap": [
+              -0.1811,
+              -0.1338
+            ],
+            "only_first_matched": 3,
+            "only_second_matched": 148,
+            "mcnemar_exact_p": 4.021390280980787e-40
+          }
+        }
+      },
+      "top3": {
+        "methods": {
+          "deployed": {
+            "rate": 0.6999,
+            "ci95_battle_bootstrap": [
+              0.6695,
+              0.7303
+            ]
+          },
+          "fitted_engine": {
+            "rate": 0.533,
+            "ci95_battle_bootstrap": [
+              0.4989,
+              0.5665
+            ]
+          },
+          "hand_set": {
+            "rate": 0.5645,
+            "ci95_battle_bootstrap": [
+              0.5304,
+              0.5974
+            ]
+          },
+          "prior_only": {
+            "rate": 0.7096,
+            "ci95_battle_bootstrap": [
+              0.6792,
+              0.7403
+            ]
+          },
+          "random": {
+            "rate": 0.4962,
+            "ci95_battle_bootstrap": [
+              0.4626,
+              0.529
+            ]
+          },
+          "strongest_attack": {
+            "rate": 0.2069,
+            "ci95_battle_bootstrap": [
+              0.1814,
+              0.2341
+            ]
+          },
+          "ranker_as_player": {
+            "rate": 0.7096,
+            "ci95_battle_bootstrap": [
+              0.6792,
+              0.7403
+            ]
+          }
+        },
+        "pairs": {
+          "deployed - prior_only": {
+            "difference": -0.0098,
+            "ci95_battle_bootstrap": [
+              -0.0198,
+              0.0011
+            ],
+            "only_first_matched": 9,
+            "only_second_matched": 18,
+            "mcnemar_exact_p": 0.12207812070846558
+          },
+          "deployed - fitted_engine": {
+            "difference": 0.1668,
+            "ci95_battle_bootstrap": [
+              0.1325,
+              0.2022
+            ],
+            "only_first_matched": 223,
+            "only_second_matched": 69,
+            "mcnemar_exact_p": 4.338026662913218e-20
+          },
+          "deployed - ranker_as_player": {
+            "difference": -0.0098,
+            "ci95_battle_bootstrap": [
+              -0.0198,
+              0.0011
+            ],
+            "only_first_matched": 9,
+            "only_second_matched": 18,
+            "mcnemar_exact_p": 0.12207812070846558
+          },
+          "fitted_engine - hand_set": {
+            "difference": -0.0314,
+            "ci95_battle_bootstrap": [
+              -0.0542,
+              -0.0087
+            ],
+            "only_first_matched": 45,
+            "only_second_matched": 74,
+            "mcnemar_exact_p": 0.00996632433799534
+          },
+          "fitted_engine - strongest_attack": {
+            "difference": 0.3261,
+            "ci95_battle_bootstrap": [
+              0.2863,
+              0.3637
+            ],
+            "only_first_matched": 358,
+            "only_second_matched": 57,
+            "mcnemar_exact_p": 2.07842842170121e-54
+          },
+          "hand_set - strongest_attack": {
+            "difference": 0.3575,
+            "ci95_battle_bootstrap": [
+              0.3192,
+              0.3944
+            ],
+            "only_first_matched": 382,
+            "only_second_matched": 52,
+            "mcnemar_exact_p": 3.777718390277281e-63
+          },
+          "hand_set - random": {
+            "difference": 0.0683,
+            "ci95_battle_bootstrap": [
+              0.0258,
+              0.1131
+            ],
+            "only_first_matched": 249,
+            "only_second_matched": 186,
+            "mcnemar_exact_p": 0.0029092480297847785
+          },
+          "fitted_engine - random": {
+            "difference": 0.0368,
+            "ci95_battle_bootstrap": [
+              -0.0033,
+              0.0786
+            ],
+            "only_first_matched": 226,
+            "only_second_matched": 192,
+            "mcnemar_exact_p": 0.10639742809558082
+          },
+          "hand_set - ranker_as_player": {
+            "difference": -0.1452,
+            "ci95_battle_bootstrap": [
+              -0.1803,
+              -0.1085
+            ],
+            "only_first_matched": 83,
+            "only_second_matched": 217,
+            "mcnemar_exact_p": 5.6220265006833e-15
+          },
+          "strongest_attack - random": {
+            "difference": -0.2893,
+            "ci95_battle_bootstrap": [
+              -0.3282,
+              -0.2508
+            ],
+            "only_first_matched": 65,
+            "only_second_matched": 332,
+            "mcnemar_exact_p": 3.0289559280304506e-44
+          }
+        }
+      }
+    }
+  },
+  "deployed_switch_rate": 0.1487,
+  "actual_switch_rate": 0.2308
+}
