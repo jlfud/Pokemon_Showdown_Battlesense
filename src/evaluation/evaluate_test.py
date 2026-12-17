@@ -8,6 +8,12 @@ has stopped:
 
     python -m src.evaluation.evaluate_test
 
+To score only test battles that no earlier evaluation has seen, pass the
+earlier run's test file; its battles are left out of the test split:
+
+    python -m src.evaluation.evaluate_test --data-dir data/processed_50k_hist \
+        --exclude-battles data/processed/test.jsonl --results-dir results/final
+
 Models it expects (train them first if missing):
 
     v1_preprocessor.joblib, v1_action_type_model.json   src.models.train_stage1
@@ -122,6 +128,31 @@ def recommender(data_dir: Path, model_dir: Path, sample: int, seed: int) -> dict
     }
 
 
+def battle_ids(path: Path) -> set[str]:
+    with path.open(encoding="utf-8") as handle:
+        return {json.loads(line)["battle_id"] for line in handle if line.strip()}
+
+
+def without_battles(data_dir: Path, excluded: set[str], scratch: Path) -> tuple[Path, dict[str, int]]:
+    """A copy of ``data_dir`` whose test split leaves out ``excluded`` battles (validation unchanged)."""
+    (scratch / SPLIT_FILES["validation"]).symlink_to((data_dir / SPLIT_FILES["validation"]).resolve())
+    kept_battles: set[str] = set()
+    dropped_battles: set[str] = set()
+    with (data_dir / SPLIT_FILES["test"]).open(encoding="utf-8") as source, (
+        scratch / SPLIT_FILES["test"]
+    ).open("w", encoding="utf-8") as target:
+        for line in source:
+            if not line.strip():
+                continue
+            battle = json.loads(line)["battle_id"]
+            if battle in excluded:
+                dropped_battles.add(battle)
+            else:
+                kept_battles.add(battle)
+                target.write(line)
+    return scratch, {"test_battles_kept": len(kept_battles), "test_battles_excluded": len(dropped_battles)}
+
+
 def _timed(label: str, function, *args) -> Any:
     start = time.perf_counter()
     print(f"[{label}] running...", flush=True)
@@ -137,8 +168,21 @@ def main() -> None:
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--recommender-sample", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument(
+        "--exclude-battles", type=Path, default=None,
+        help="leave this file's battles out of the test split (e.g. an earlier run's test.jsonl)",
+    )
     args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as scratch:
+        exclusion = None
+        if args.exclude_battles is not None:
+            args.data_dir, exclusion = without_battles(args.data_dir, battle_ids(args.exclude_battles), Path(scratch))
+            exclusion["excluded_from"] = str(args.exclude_battles)
+            print(f"Test split: {exclusion}", flush=True)
+        run(args, exclusion)
 
+
+def run(args: argparse.Namespace, exclusion: dict[str, Any] | None) -> None:
     frames = {split: pd.read_json(args.data_dir / SPLIT_FILES[split], lines=True) for split in SPLITS}
     report = {
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
@@ -156,6 +200,8 @@ def main() -> None:
             "recommender", recommender, args.data_dir, args.model_dir, args.recommender_sample, args.seed
         ),
     }
+    if exclusion is not None:
+        report["test_split_exclusion"] = exclusion
     output = args.results_dir / "metrics" / "test_evaluation.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

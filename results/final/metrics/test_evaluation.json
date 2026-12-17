@@ -1,0 +1,375 @@
+{
+  "action_type": {
+    "test": {
+      "examples": 322122,
+      "logistic_regression": {
+        "accuracy": 0.7033,
+        "balanced_accuracy": 0.6831,
+        "confusion_matrix": [
+          [
+            177164,
+            68350
+          ],
+          [
+            27223,
+            49385
+          ]
+        ],
+        "switch_precision": 0.4195,
+        "switch_recall": 0.6446
+      },
+      "majority_class": {
+        "accuracy": 0.7622,
+        "balanced_accuracy": 0.5,
+        "confusion_matrix": [
+          [
+            245514,
+            0
+          ],
+          [
+            76608,
+            0
+          ]
+        ],
+        "switch_precision": 0.0,
+        "switch_recall": 0.0
+      },
+      "random_forest": {
+        "accuracy": 0.6857,
+        "balanced_accuracy": 0.6893,
+        "confusion_matrix": [
+          [
+            167560,
+            77954
+          ],
+          [
+            23277,
+            53331
+          ]
+        ],
+        "switch_precision": 0.4062,
+        "switch_recall": 0.6962
+      },
+      "xgboost_stage1": {
+        "accuracy": 0.7704,
+        "balanced_accuracy": 0.652,
+        "confusion_matrix": [
+          [
+            215511,
+            30003
+          ],
+          [
+            43954,
+            32654
+          ]
+        ],
+        "switch_precision": 0.5212,
+        "switch_recall": 0.4262
+      }
+    },
+    "validation": {
+      "examples": 366745,
+      "logistic_regression": {
+        "accuracy": 0.698,
+        "balanced_accuracy": 0.6823,
+        "confusion_matrix": [
+          [
+            198275,
+            79889
+          ],
+          [
+            30851,
+            57730
+          ]
+        ],
+        "switch_precision": 0.4195,
+        "switch_recall": 0.6517
+      },
+      "majority_class": {
+        "accuracy": 0.7585,
+        "balanced_accuracy": 0.5,
+        "confusion_matrix": [
+          [
+            278164,
+            0
+          ],
+          [
+            88581,
+            0
+          ]
+        ],
+        "switch_precision": 0.0,
+        "switch_recall": 0.0
+      },
+      "random_forest": {
+        "accuracy": 0.6824,
+        "balanced_accuracy": 0.6864,
+        "confusion_matrix": [
+          [
+            188793,
+            89371
+          ],
+          [
+            27097,
+            61484
+          ]
+        ],
+        "switch_precision": 0.4076,
+        "switch_recall": 0.6941
+      },
+      "xgboost_stage1": {
+        "accuracy": 0.7677,
+        "balanced_accuracy": 0.6537,
+        "confusion_matrix": [
+          [
+            243196,
+            34968
+          ],
+          [
+            50217,
+            38364
+          ]
+        ],
+        "switch_precision": 0.5232,
+        "switch_recall": 0.4331
+      }
+    }
+  },
+  "evaluated_at": "2026-12-16T22:21:55.811115+00:00",
+  "notes": [
+    "Final held-out evaluation, run once after development stopped.",
+    "Every model was trained on the training split and tuned on validation only.",
+    "Validation numbers are recomputed here from the same saved models for comparison.",
+    "Recommender agreement uses a random sample of 4000 decisions per split."
+  ],
+  "ranker_v2": {
+    "test": {
+      "by_action_type": {
+        "move": {
+          "candidate_coverage": 0.958043125850257,
+          "examples": 245514,
+          "top_1_accuracy": 0.50261899525078,
+          "top_3_accuracy": 0.7855763826095457
+        },
+        "switch": {
+          "candidate_coverage": 0.9999869465329991,
+          "examples": 76608,
+          "top_1_accuracy": 0.263484231411863,
+          "top_3_accuracy": 0.6225067878028404
+        }
+      },
+      "by_turn": {
+        "1-10": {
+          "candidate_coverage": 0.9625956384763308,
+          "examples": 122205,
+          "top_1_accuracy": 0.4139274170451291,
+          "top_3_accuracy": 0.7104782946687942
+        },
+        "11-20": {
+          "candidate_coverage": 0.9653770996174954,
+          "examples": 96208,
+          "top_1_accuracy": 0.4484762181939132,
+          "top_3_accuracy": 0.7446989855313487
+        },
+        "21-30": {
+          "candidate_coverage": 0.9730892837353625,
+          "examples": 54142,
+          "top_1_accuracy": 0.4751025082191275,
+          "top_3_accuracy": 0.7790809353182372
+        },
+        "31+": {
+          "candidate_coverage": 0.980975245627131,
+          "examples": 49567,
+          "top_1_accuracy": 0.4868359997579034,
+          "top_3_accuracy": 0.8051324469909416
+        }
+      },
+      "combined": {
+        "candidate_coverage": 0.9680183284594036,
+        "examples": 322122,
+        "log_loss_covered": 1.6042846925905985,
+        "top_1_accuracy": 0.44574726345918625,
+        "top_3_accuracy": 0.7467946926940724
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.5256799205305125,
+        "switch_decisions": 76608,
+        "target_decisions_with_2plus_options": 74494,
+        "top_prediction_is_a_switch": 0.451219193817878
+      }
+    },
+    "validation": {
+      "by_action_type": {
+        "move": {
+          "candidate_coverage": 0.960634733466588,
+          "examples": 278164,
+          "top_1_accuracy": 0.5004206151766584,
+          "top_3_accuracy": 0.786575545361729
+        },
+        "switch": {
+          "candidate_coverage": 0.9999774217947416,
+          "examples": 88581,
+          "top_1_accuracy": 0.265000395118592,
+          "top_3_accuracy": 0.6240277260360574
+        }
+      },
+      "by_turn": {
+        "1-10": {
+          "candidate_coverage": 0.9644019320287761,
+          "examples": 137058,
+          "top_1_accuracy": 0.41380291555399906,
+          "top_3_accuracy": 0.7117278816267566
+        },
+        "11-20": {
+          "candidate_coverage": 0.9674468458645574,
+          "examples": 108223,
+          "top_1_accuracy": 0.44466518207774686,
+          "top_3_accuracy": 0.7447400275357364
+        },
+        "21-30": {
+          "candidate_coverage": 0.9743770870793732,
+          "examples": 62288,
+          "top_1_accuracy": 0.47034741844335987,
+          "top_3_accuracy": 0.7747559722578988
+        },
+        "31+": {
+          "candidate_coverage": 0.9838785994322022,
+          "examples": 59176,
+          "top_1_accuracy": 0.48225632012978237,
+          "top_3_accuracy": 0.8055630661078815
+        }
+      },
+      "combined": {
+        "candidate_coverage": 0.9701372888519271,
+        "examples": 366745,
+        "log_loss_covered": 1.6132786757499593,
+        "top_1_accuracy": 0.44355887605829664,
+        "top_3_accuracy": 0.747314891818566
+      },
+      "switch_diagnostics": {
+        "right_target_among_switches": 0.5276405224209525,
+        "switch_decisions": 88581,
+        "target_decisions_with_2plus_options": 86214,
+        "top_prediction_is_a_switch": 0.4520269583770786
+      }
+    }
+  },
+  "recommender": {
+    "test": {
+      "actual_switch_rate": 0.2308,
+      "agreement": {
+        "engine": {
+          "top1": 0.5603,
+          "top3": 0.8958
+        },
+        "random": {
+          "top1": 0.1755,
+          "top3": 0.5072
+        },
+        "ranker_as_player": {
+          "top1": 0.5575,
+          "top3": 0.894
+        },
+        "strongest_attack": {
+          "top1": 0.4402,
+          "top3": 0.779
+        }
+      },
+      "decisions": 4000,
+      "eligible_decisions": 320914,
+      "engine_switch_rate": 0.1487,
+      "high_rated_decisions": 2073,
+      "seed": 7,
+      "top1_by_actual_action_type": {
+        "engine": {
+          "move": 0.6487,
+          "switch": 0.2654
+        },
+        "random": {
+          "move": 0.1778,
+          "switch": 0.1679
+        },
+        "ranker_as_player": {
+          "move": 0.6445,
+          "switch": 0.2676
+        },
+        "strongest_attack": {
+          "move": 0.5691,
+          "switch": 0.0108
+        }
+      },
+      "top1_rating_1500_plus": {
+        "engine": 0.5745,
+        "random": 0.1698,
+        "ranker_as_player": 0.5658,
+        "strongest_attack": 0.4274
+      }
+    },
+    "validation": {
+      "actual_switch_rate": 0.2382,
+      "agreement": {
+        "engine": {
+          "top1": 0.551,
+          "top3": 0.8882
+        },
+        "random": {
+          "top1": 0.1817,
+          "top3": 0.506
+        },
+        "ranker_as_player": {
+          "top1": 0.5493,
+          "top3": 0.8858
+        },
+        "strongest_attack": {
+          "top1": 0.4205,
+          "top3": 0.782
+        }
+      },
+      "decisions": 4000,
+      "eligible_decisions": 365290,
+      "engine_switch_rate": 0.1545,
+      "high_rated_decisions": 1988,
+      "seed": 7,
+      "top1_by_actual_action_type": {
+        "engine": {
+          "move": 0.6419,
+          "switch": 0.2602
+        },
+        "random": {
+          "move": 0.1795,
+          "switch": 0.1889
+        },
+        "ranker_as_player": {
+          "move": 0.6383,
+          "switch": 0.2644
+        },
+        "strongest_attack": {
+          "move": 0.5478,
+          "switch": 0.0136
+        }
+      },
+      "top1_rating_1500_plus": {
+        "engine": 0.5533,
+        "random": 0.1841,
+        "ranker_as_player": 0.5498,
+        "strongest_attack": 0.418
+      }
+    }
+  },
+  "test_set_evaluated": true,
+  "test_split_exclusion": {
+    "excluded_from": "data/processed/test.jsonl",
+    "test_battles_excluded": 757,
+    "test_battles_kept": 6689
+  },
+  "two_stage": {
+    "test": {
+      "top_1_accuracy": 0.22789191672720274,
+      "top_3_accuracy": 0.5316246639472001
+    },
+    "validation": {
+      "top_1_accuracy": 0.23081705272055517,
+      "top_3_accuracy": 0.537515167214277
+    }
+  }
+}

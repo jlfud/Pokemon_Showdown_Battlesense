@@ -58,6 +58,26 @@ python -m src.recommendation.leads build --raw data/raw/gen8ou_battles.jsonl   #
 python -m src.recommendation.leads fit --raw data/raw/gen8ou_battles.jsonl     # lead prior weight, about 7 minutes
 ```
 
+These steps build small models quickly from 4,796 battles. The final models
+(see Results) use the 50,000-battle download and take about two hours, mostly
+training the ranker (peak memory about 6 GB):
+
+```bash
+python -m src.download_data_v2 --target-count 50000 --output-dir data/raw_50k
+python -m src.data.prepare_dataset --input data/raw_50k/gen8ou_battles.jsonl --output-dir data/processed_50k_hist
+python -m src.models.train_ranker --data-dir data/processed_50k_hist --train-fraction 0.6 --max-trees 4000
+python -m src.recommendation.unseen_moves --data data/processed_50k_hist/val.jsonl
+python -m src.recommendation.fit_weights --data data/processed_50k_hist/val.jsonl --fit-sample 10000 --check-sample 4000
+python -m src.recommendation.leads build && python -m src.recommendation.leads fit --battles 400
+# Once, at the end (leaves out battles the interim run already scored):
+python -m src.evaluation.evaluate_test --data-dir data/processed_50k_hist \
+    --exclude-battles data/processed/test.jsonl --results-dir results/final --recommender-sample 4000
+# Recommender ablation with per-decision results, paired tests and battle-clustered intervals,
+# on the same 4,000 decisions (<filtered test.jsonl>: the test split without those battles):
+python -m src.evaluation.ablation_test --data <filtered test.jsonl> --sample 4000 \
+    --output results/final/metrics/recommender_ablation_test.json
+```
+
 Without `lead_model.json` the server still runs, but `/lead` (the team-preview
 lead recommendation) is off. Re-run `leads fit` after refitting the weights.
 
@@ -108,66 +128,75 @@ curl -s -X POST --data @examples/lead_state.json http://127.0.0.1:8765/lead   # 
 
 ## Results
 
-Numbers on the held-out **test split** (757 battles, 39,013 decisions).
+**Final evaluation:** 6,689 held-out test battles from the 50,000-battle
+download that no earlier evaluation had seen. Models are the ones the extension
+runs: the v2 ranker trained on 60% of the 35,063 training battles, with weights,
+unseen-move rates and the lead prior refit on validation. Full output:
+[results/final/metrics/test_evaluation.json](results/final/metrics/test_evaluation.json)
+and, for the recommender, per-decision results with paired tests in
+[results/final/metrics/recommender_ablation_test.json](results/final/metrics/recommender_ablation_test.json).
 Validation numbers from the same models are within about one point throughout.
-Full output: [results/metrics/test_evaluation.json](results/metrics/test_evaluation.json).
 
-The raw download repeats about half of its replays verbatim. The first test
-evaluation counted those copies (reporting 1,578 battles); duplicates never
-crossed splits, so there was no leakage. After removing them, every model was
-retrained and the test split scored a second time. Results moved by less than
-one point. No modelling choices were made from either test run.
+The test split was used once. An interim test run (757 battles, models trained
+on the 4,796-battle download) is kept for reference in
+[results/metrics/test_evaluation.json](results/metrics/test_evaluation.json); those
+battles were left out of the final run. The raw download repeats replays; one
+copy of each battle is kept, and splits are by battle ID, so no battle is in two
+splits.
 
-**Move or switch?**
+**Move or switch?** (321k test decisions; these baselines were trained on the
+4,796-battle download)
 
 | Model | Accuracy | Balanced accuracy | Switch recall |
 |---|---:|---:|---:|
-| Always "move" | 73.7% | 50.0% | 0.0% |
-| XGBoost (Stage 1) | **77.4%** | 67.9% | 48.0% |
-| Logistic regression | 69.0% | **69.5%** | **70.6%** |
-| Random forest | 68.8% | 69.0% | 69.4% |
+| Always "move" | 76.2% | 50.0% | 0.0% |
+| XGBoost (Stage 1) | **77.0%** | 65.2% | 42.6% |
+| Logistic regression | 70.3% | 68.3% | 64.5% |
+| Random forest | 68.6% | **68.9%** | **69.6%** |
 
 **Which action will the opponent take?**
 
 | Model | Top-1 | Top-3 |
 |---|---:|---:|
-| Two-stage (Stage 1 + frequency baseline) | 26.6% | 59.5% |
-| **v2 ranker** (used by the extension) | **40.2%** | **71.2%** |
-| — moves only | 47.6% | 77.4% |
-| — switches only | 19.4% | 53.8% |
+| Two-stage (Stage 1 + frequency baseline) | 22.8% | 53.2% |
+| **v2 ranker** (used by the extension) | **44.6%** | **74.7%** |
+| — moves only | 50.3% | |
+| — switches only | 26.4% | |
 
-The ranker improves as a battle goes on (36.8% top-1 in turns 1–10, about 43% after
-turn 20) as more of the opponent's moves are revealed. Its most important
-features are whether a move has already been revealed, the move's type matchup,
-and whether a hazard it would set is already up.
+The final ranker stopped at 3,996 of its 4,000-tree limit, so more trees might
+help slightly. Its most important features are whether a move has already been
+revealed, the move's type matchup, and whether a hazard it would set is already up.
 
 **How often does the recommendation match what the player actually did?**
-(2,000 sampled test decisions)
+4,000 sampled test decisions from 2,833 battles. Intervals are 95% and resample
+whole battles, since decisions from one battle are correlated.
 
 | Method | Top-1 | Top-3 |
 |---|---:|---:|
-| Random legal action | 16.8% | 49.9% |
-| Always the strongest attack | 41.8% | 75.2% |
-| **Expected-value engine** (hand-set weights) | **43.7%** | **79.1%** |
-| v2 ranker applied to the player's own side | 50.3% | 85.2% |
+| Random legal action | 17.6% (16.4–18.7) | 50.7% |
+| Always the strongest attack | 44.0% (42.5–45.6) | 77.9% |
+| Engine, hand-set weights | 42.9% (41.4–44.3) | 77.0% |
+| Engine, fitted weights | 45.6% (44.1–47.1) | 79.1% |
+| Player-choice prior alone (the ranker on the player's side) | 55.8% (54.3–57.3) | 89.4% |
+| **Engine + prior, fitted** (used by the extension) | **56.0%** (54.6–57.6) | **89.6%** |
 
-Matching real players is a proxy, not a measure of good play.
+Paired comparisons on the same decisions (difference in top-1, battle-bootstrap
+interval, McNemar exact p):
 
-**After the test evaluation: fitted weights.** The extension now ranks actions by
-the engine's expected value with fitted weights plus a prior of what a typical
-player would pick. On validation battles held out from fitting (4,000 decisions,
-[results/metrics/recommender_weights_fit.json](results/metrics/recommender_weights_fit.json)):
+- Engine + prior vs prior alone: +0.3 points (−0.3 to +0.9), p = 0.42. The engine
+  adds nothing measurable to imitating typical play.
+- Prior added to the fitted engine: +10.4 points (8.8 to 12.1), p < 10⁻³⁰.
+- Fitted engine vs strongest attack: +1.6 points (0.1 to 3.2), p = 0.047.
+  Hand-set engine vs strongest attack: −1.2 points (−2.7 to +0.3), p = 0.15.
+- When the player attacked (3,077 decisions), strongest attack beat the hand-set
+  engine by 7.0 points (5.3 to 8.9) and the fitted engine by 2.2 (0.4 to 4.1).
+- When the player switched (923 decisions), the engine was far ahead of strongest
+  attack (19.5% vs 1.1%) but not of random (16.8%; +2.7, −0.9 to +6.1), and the
+  prior matched 26.8%.
+- The extension recommends a switch 14.9% of the time; players switched 23.1%.
 
-| Weights | Top-1 | Top-3 |
-|---|---:|---:|
-| Hand-set (as in the test table above) | 43.7% | 78.6% |
-| Fitted, engine only | 45.2% | 79.8% |
-| **Fitted, engine + player prior** (used by the extension) | **52.8%** | **86.2%** |
-| Player prior alone | 51.5% | 86.0% |
-
-Almost all of the gain comes from the prior: the engine adds about one point on
-top of imitating typical play. These are validation numbers; the fitted weights
-were not scored on the test split.
+Matching real players is a proxy, not a measure of good play, and the weights
+were fitted to match players.
 
 **Lead recommendation** (team preview; validation, not test;
 [results/metrics/lead_fit_validation.json](results/metrics/lead_fit_validation.json)).
@@ -176,22 +205,24 @@ How often the top pick is the lead the player actually chose:
 | Method | Top-1 | Top-2 |
 |---|---:|---:|
 | Random | 16.7% | 33.3% |
-| Engine only (best turn-1 move value) | 20.8% | 38.5% |
+| Engine only (best turn-1 move value) | 24.6% | 41.9% |
 | Lead rates only | 35.4% | — |
-| **Engine + lead-rate prior** (used by the extension) | **35.3%** | **56.0%** |
+| **Engine + lead-rate prior** (used by the extension) | **35.5%** | **55.8%** |
 
 800 sides from 400 validation battles (±3.3 points at 95%); lead rates alone on
-all 14,976 validation teams: 34.2% top-1, 54.9% top-2. The pick is in practice
-the most common lead for that team; the engine adds nothing measurable.
+all 14,976 validation teams: 34.2% top-1, 54.9% top-2. The fitted prior weight
+(10, the top of the grid) makes the pick in practice the most common lead for
+that team; the engine adds nothing measurable.
 
 ## Limitations
 
-- Switch prediction is the weak spot (19% top-1): the model often knows a switch
+- Switch prediction is the weak spot (26% top-1): the model often knows a switch
   is coming but not to which Pokemon.
-- The engine looks one turn ahead and beats "always use the strongest attack" by
-  only about 2 points, about the size of the sampling noise.
-- Training data is 4,796 Gen 8 OU battles from players rated 1200–1800; other
-  formats and much higher ratings may behave differently.
+- The engine looks one turn ahead. With fitted weights it beats "always use the
+  strongest attack" by only 1.6 points, and the recommender agrees with players
+  no more often than the player-choice prior alone.
+- Training data is Gen 8 OU battles from players rated 1200–1800; other formats
+  and much higher ratings may behave differently.
 - Your own team comes from Showdown exactly; the opponent's comes only from what
   has been revealed, so early-battle predictions rely on usage frequencies.
 

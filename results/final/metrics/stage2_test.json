@@ -1,0 +1,52 @@
+{
+  "by_action_type": {
+    "move": {
+      "combined_top_1": 0.22454931287014182,
+      "combined_top_3": 0.5665583225396515,
+      "conditional_top_1": 0.32646610783906416,
+      "conditional_top_3": 0.6821851299722216,
+      "examples": 245514
+    },
+    "switch": {
+      "combined_top_1": 0.23860432330827067,
+      "combined_top_3": 0.41966896407685883,
+      "conditional_top_1": 0.35232612781954886,
+      "conditional_top_3": 0.7930764411027569,
+      "examples": 76608
+    }
+  },
+  "by_turn": {
+    "1-10": {
+      "examples": 122205,
+      "top_1_accuracy": 0.1897467370402193,
+      "top_3_accuracy": 0.45976023894276014
+    },
+    "11-20": {
+      "examples": 96208,
+      "top_1_accuracy": 0.2373607184433727,
+      "top_3_accuracy": 0.5411400299351405
+    },
+    "21-30": {
+      "examples": 54142,
+      "top_1_accuracy": 0.2605186361789369,
+      "top_3_accuracy": 0.5897824239961582
+    },
+    "31+": {
+      "examples": 49567,
+      "top_1_accuracy": 0.2679201888353138,
+      "top_3_accuracy": 0.6268081586539431
+    }
+  },
+  "combined": {
+    "top_1_accuracy": 0.22789191672720274,
+    "top_3_accuracy": 0.5316246639472001
+  },
+  "dataset": "/var/folders/sc/95yr86c94bq52nd85q74hw0w0000gn/T/tmp5bbrf4p_/test.jsonl",
+  "error_sample_size": 200,
+  "examples": 322122,
+  "notes": [
+    "Specific-action predictions are a frequency baseline, not the final Stage 2 classifiers.",
+    "The test split remains untouched."
+  ],
+  "test_set_evaluated": false
+}

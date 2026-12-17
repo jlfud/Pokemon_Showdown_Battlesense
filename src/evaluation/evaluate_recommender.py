@@ -154,7 +154,11 @@ def _ranker_as_player(state: dict[str, Any], ranker: RankerPredictor) -> list[tu
     return [(p["action_type"], p["target"]) for p in predictions]
 
 
-def evaluate(rows: list[dict[str, Any]], sample: int, seed: int, model_dir: Path) -> dict[str, Any]:
+def sample_decisions(
+    rows: list[dict[str, Any]], sample: int, seed: int
+) -> tuple[list[tuple[dict[str, Any], dict[str, Any], tuple[str, str]]], random.Random, int]:
+    """The decisions ``evaluate`` scores: (row, state, actual action), the random generator
+    in the state ``evaluate`` continues from, and the number of eligible decisions."""
     sets = movesets(rows)
     index = {(r["battle_id"], r["actor_side"], r["turn_number"]): r for r in rows}
     rng = random.Random(seed)
@@ -167,7 +171,11 @@ def evaluate(rows: list[dict[str, Any]], sample: int, seed: int, model_dir: Path
         if actual in player_actions(state) and len(player_actions(state)) > 1:
             candidates.append((row, state, actual))
     picked = rng.sample(candidates, min(sample, len(candidates)))
+    return picked, rng, len(candidates)
 
+
+def evaluate(rows: list[dict[str, Any]], sample: int, seed: int, model_dir: Path) -> dict[str, Any]:
+    picked, rng, eligible = sample_decisions(rows, sample, seed)
     ranker = RankerPredictor(model_dir)
     # The engine as served: fitted weights and the unseen-move model, if present.
     weights_path = model_dir / WEIGHTS_FILE
@@ -206,7 +214,7 @@ def evaluate(rows: list[dict[str, Any]], sample: int, seed: int, model_dir: Path
     n = len(picked)
     return {
         "decisions": n,
-        "eligible_decisions": len(candidates),
+        "eligible_decisions": eligible,
         "seed": seed,
         "agreement": {
             m: {"top1": round(hits[m]["top1"] / n, 4), "top3": round(hits[m]["top3"] / n, 4)} for m in methods

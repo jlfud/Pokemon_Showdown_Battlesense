@@ -199,9 +199,9 @@ def evaluate(probabilities: list[np.ndarray], data: dict[str, Any]) -> dict[str,
     }
 
 
-def make_model(objective: str) -> XGBRanker | XGBClassifier:
+def make_model(objective: str, max_trees: int = 2000) -> XGBRanker | XGBClassifier:
     params = dict(
-        n_estimators=2000,
+        n_estimators=max_trees,
         learning_rate=0.08,
         max_depth=7,
         min_child_weight=5,
@@ -231,6 +231,7 @@ def train(
     move_k: int,
     train_fraction: float = 1.0,
     drop_features: tuple[str, ...] = (),
+    max_trees: int = 2000,
 ) -> dict[str, Any]:
     unknown = sorted(set(drop_features) - set(FEATURE_NAMES))
     if unknown:
@@ -253,7 +254,7 @@ def train(
         train_data["x"] = train_data["x"][:, kept]
         val_data["x"] = val_data["x"][:, kept]
 
-    model = make_model(objective)
+    model = make_model(objective, max_trees)
     fit_args: dict[str, Any] = {"verbose": False}
     if objective != "binary":
         fit_args["qid"] = train_data["qid"]
@@ -282,6 +283,7 @@ def train(
         "objective": objective,
         "move_candidates_per_species": move_k,
         "train_fraction": train_fraction,
+        "max_trees": max_trees,
         "dropped_features": sorted(drop_features),
         "best_iteration": int(model.best_iteration),
         "temperature": temperature,
@@ -328,6 +330,9 @@ def main() -> None:
         help="train on this fraction of training battles (frequency tables still use all of them)",
     )
     parser.add_argument(
+        "--max-trees", type=int, default=2000, help="tree limit; early stopping on validation usually stops sooner"
+    )
+    parser.add_argument(
         "--drop-features",
         default="",
         help="comma-separated feature names to leave out (for ablation experiments)",
@@ -341,6 +346,7 @@ def main() -> None:
         args.move_candidates,
         args.train_fraction,
         tuple(name for name in args.drop_features.split(",") if name),
+        args.max_trees,
     )
     print(json.dumps(metrics, indent=2, sort_keys=True))
 
